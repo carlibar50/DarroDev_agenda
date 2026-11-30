@@ -48,7 +48,7 @@ export default function MenuLateral({
       <View style={estilos.usuario}>
         <Avatar tamano={48} color={colorAvatar} fotoUrl={fotoUrl} />
         <View style={{ flex: 1 }}>
-          <Text style={estilos.nombre} numberOfLines={1}>
+          <Text style={estilos.nombre} numberOfLines={2}>
             {nombre}
           </Text>
           <Text style={estilos.detalle} numberOfLines={2}>

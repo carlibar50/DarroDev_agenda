@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { BackHandler, View } from "react-native";
 import Bienvenida from "./src/pantallas/Bienvenida";
 import Dentro from "./src/pantallas/Dentro";
+import PanelAdmin from "./src/pantallas/PanelAdmin";
 import PanelFamiliar from "./src/pantallas/PanelFamiliar";
 import LoginAdulto from "./src/pantallas/LoginAdulto";
 import QuienEres from "./src/pantallas/QuienEres";
@@ -38,9 +39,10 @@ export default function App() {
 
   let contenido;
   if (pantalla === "dentro" && perfil) {
-    // De momento solo el familiar tiene su pantalla; los demás roles ven la provisional
-    contenido =
-      perfil.rol === "familiar" ? <PanelFamiliar perfil={perfil} salir={salir} /> : <Dentro perfil={perfil} salir={salir} />;
+    // De momento el tutor y el alumno ven la pantalla provisional
+    if (perfil.rol === "familiar") contenido = <PanelFamiliar perfil={perfil} salir={salir} />;
+    else if (perfil.rol === "admin") contenido = <PanelAdmin perfil={perfil} salir={salir} />;
+    else contenido = <Dentro perfil={perfil} salir={salir} />;
   } else if (pantalla === "loginAdulto") {
     contenido = (
       <LoginAdulto

@@ -5,6 +5,7 @@ import { BackHandler, View, useWindowDimensions } from "react-native";
 import MenuLateral, { BarraSuperior } from "../componentes/MenuLateral";
 import { Alumno, Perfil, supabase } from "../supabase";
 import { colores } from "../tema";
+import { unirNombres } from "../texto";
 import FormularioTarea from "./FormularioTarea";
 import InicioFamiliar from "./InicioFamiliar";
 
@@ -13,11 +14,6 @@ type Vista =
   | { tipo: "crear"; alumnoId: string | null }
   | { tipo: "editar"; asignacionId: number; alumnoId: string };
 
-// "Lucía", "Lucía y Pablo", "Lucía, Pablo y Ana"
-function unirNombres(nombres: string[]) {
-  if (nombres.length <= 1) return nombres.join("");
-  return `${nombres.slice(0, -1).join(", ")} y ${nombres[nombres.length - 1]}`;
-}
 
 export default function PanelFamiliar({ perfil, salir }: { perfil: Perfil; salir: () => void }) {
   const { width } = useWindowDimensions();
