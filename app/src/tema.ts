@@ -9,4 +9,9 @@ export const colores = {
   primarioTexto: "#FFFFFF",
   alumno: "#FFC236",
   adulto: "#20B49E",
+  familia: "#F26A5A",
+  administracion: "#DDD9F7",
+  bordeCampo: "#6E6A85",
+  error: "#C62828",
+  errorFondo: "#FCEBEC",
 };
