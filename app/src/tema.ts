@@ -14,4 +14,7 @@ export const colores = {
   bordeCampo: "#6E6A85",
   error: "#C62828",
   errorFondo: "#FCEBEC",
+  seleccionado: "#ECE9FB",
+  avatarFamilia: "#E0826B",
+  avatarAlumno: "#8E80E0",
 };
