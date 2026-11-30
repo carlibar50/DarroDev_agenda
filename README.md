@@ -11,6 +11,7 @@ App de agenda accesible para el alumnado PTVAL del Colegio Fundación Purísima 
 | `migrations/20261110172255_cambios_panel_fernando.sql` | Renombra `perfil` → `usuario`, `vinculo` → `familiar_alumno` y el rol `estudiante` → `alumno`. Rehace `preferencias` y añade `aula`, `categoria`, `realizacion` y la contraseña de imágenes (`imagen_contrasena`, `panel_contrasena`, `contrasena_alumno`) |
 | `migrations/20261110180000_arreglar_funciones.sql` | Actualiza funciones y triggers a los nombres nuevos y comprueba que el tutor de un aula tenga rol tutor |
 | `migrations/20261119120000_login_alumno.sql` | Funciones del login del alumno (`aulas_login`, `alumnos_de_aula`, `panel_login`) y tabla `intento_login` |
+| `migrations/20261130200000_categorias_tarea.sql` | Categorías `Ocio` y `Educativa`, que la familia elige como "Tipo" al crear una tarea (`tarea.tipo` sigue diciendo si es en casa o en el colegio) |
 | `seed.sql` | Datos de prueba **solo para entorno local** (contraseñas conocidas) |
 
 Proyecto remoto: Supabase "DGP MDA" (ya tiene aplicadas las migraciones).

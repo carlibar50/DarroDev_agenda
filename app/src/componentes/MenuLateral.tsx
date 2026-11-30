@@ -1,9 +1,11 @@
 // Menú de las pantallas de los adultos.
 // En pantallas anchas (tablet, ordenador) es una columna a la izquierda: "Mi agenda", las opciones,
 // y abajo quién ha entrado y el botón de cerrar sesión. En el móvil se queda en una barra arriba.
+import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { colores } from "../tema";
 import Avatar from "./Avatar";
+import Confirmacion from "./Confirmacion";
 import Pictograma from "./Pictograma";
 
 export type OpcionMenu = { texto: string; activa?: boolean; onPress: () => void };
@@ -21,7 +23,7 @@ export default function MenuLateral({
   detalle: string;
   colorAvatar: string;
   fotoUrl?: string | null;
-  cerrarSesion: () => void;
+  cerrarSesion: () => void | Promise<void>;
 }) {
   return (
     <View style={estilos.menu}>
@@ -60,7 +62,7 @@ export default function MenuLateral({
 }
 
 // Versión para el móvil: "Mi agenda" y cerrar sesión en una fila
-export function BarraSuperior({ cerrarSesion }: { cerrarSesion: () => void }) {
+export function BarraSuperior({ cerrarSesion }: { cerrarSesion: () => void | Promise<void> }) {
   return (
     <View style={estilos.barra}>
       <Marca />
@@ -78,17 +80,43 @@ function Marca() {
   );
 }
 
-function BotonCerrarSesion({ onPress }: { onPress: () => void }) {
+// Antes de cerrar la sesión se pregunta, para no salir sin querer
+function BotonCerrarSesion({ onPress }: { onPress: () => void | Promise<void> }) {
+  const [preguntando, setPreguntando] = useState(false);
+  const [cerrando, setCerrando] = useState(false);
+
+  async function confirmar() {
+    setCerrando(true);
+    try {
+      await onPress();
+    } finally {
+      setCerrando(false);
+      setPreguntando(false);
+    }
+  }
+
   return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel="Cerrar sesión"
-      style={({ pressed }) => [estilos.salir, pressed && { borderColor: colores.primario }]}
-    >
-      <Pictograma tamano={22} />
-      <Text style={estilos.textoSalir}>Cerrar sesión</Text>
-    </Pressable>
+    <>
+      <Pressable
+        onPress={() => setPreguntando(true)}
+        accessibilityRole="button"
+        accessibilityLabel="Cerrar sesión"
+        style={({ pressed }) => [estilos.salir, pressed && { borderColor: colores.primario }]}
+      >
+        <Pictograma tamano={22} />
+        <Text style={estilos.textoSalir}>Cerrar sesión</Text>
+      </Pressable>
+      <Confirmacion
+        visible={preguntando}
+        titulo="¿Quieres cerrar sesión?"
+        texto="Para volver a entrar tendrás que escribir tu correo y tu contraseña."
+        textoConfirmar="Sí, cerrar sesión"
+        textoOcupado="Cerrando sesión..."
+        ocupado={cerrando}
+        confirmar={confirmar}
+        cancelar={() => setPreguntando(false)}
+      />
+    </>
   );
 }
 
