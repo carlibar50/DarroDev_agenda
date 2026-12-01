@@ -2,18 +2,22 @@ import { StatusBar } from "expo-status-bar";
 import { useEffect, useState } from "react";
 import { BackHandler, View } from "react-native";
 import Bienvenida from "./src/pantallas/Bienvenida";
-import Dentro from "./src/pantallas/Dentro";
+import AgendaAlumno from "./src/pantallas/AgendaAlumno";
+import PanelAdmin from "./src/pantallas/PanelAdmin";
+import PanelAdulto from "./src/pantallas/PanelAdulto";
 import LoginAdulto from "./src/pantallas/LoginAdulto";
+import LoginAlumno from "./src/pantallas/LoginAlumno";
 import QuienEres from "./src/pantallas/QuienEres";
 import { Perfil } from "./src/supabase";
 import { colores } from "./src/tema";
 
-type Pantalla = "bienvenida" | "quienEres" | "loginAdulto" | "dentro";
+type Pantalla = "bienvenida" | "quienEres" | "loginAdulto" | "loginAlumno" | "dentro";
 
 // A dónde lleva el botón atrás de Android en cada pantalla (si no está, se comporta como siempre)
 const ANTERIOR: Partial<Record<Pantalla, Pantalla>> = {
   quienEres: "bienvenida",
   loginAdulto: "quienEres",
+  // loginAlumno lleva su propio botón atrás porque vuelve paso a paso
 };
 
 export default function App() {
@@ -30,14 +34,24 @@ export default function App() {
     return () => sub.remove();
   }, [pantalla]);
 
+  function salir() {
+    setPerfil(null);
+    setPantalla("bienvenida");
+  }
+
   let contenido;
   if (pantalla === "dentro" && perfil) {
+    // Tutor y familiar: banco de tareas y asignar. La agenda es solo del alumno
+    if (perfil.rol === "familiar" || perfil.rol === "tutor") contenido = <PanelAdulto perfil={perfil} salir={salir} />;
+    else if (perfil.rol === "admin") contenido = <PanelAdmin perfil={perfil} salir={salir} />;
+    else contenido = <AgendaAlumno perfil={perfil} salir={salir} />;
+  } else if (pantalla === "loginAlumno") {
     contenido = (
-      <Dentro
-        perfil={perfil}
-        salir={() => {
-          setPerfil(null);
-          setPantalla("bienvenida");
+      <LoginAlumno
+        volver={() => setPantalla("quienEres")}
+        dentro={(p) => {
+          setPerfil(p);
+          setPantalla("dentro");
         }}
       />
     );
@@ -52,8 +66,7 @@ export default function App() {
       />
     );
   } else if (pantalla === "quienEres") {
-    // El login del alumno todavía no existe
-    contenido = <QuienEres alumno={() => {}} adulto={() => setPantalla("loginAdulto")} />;
+    contenido = <QuienEres alumno={() => setPantalla("loginAlumno")} adulto={() => setPantalla("loginAdulto")} />;
   } else {
     contenido = <Bienvenida entrar={() => setPantalla("quienEres")} />;
   }

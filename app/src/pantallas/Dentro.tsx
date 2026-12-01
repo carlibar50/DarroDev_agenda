@@ -1,4 +1,4 @@
-// Pantalla PROVISIONAL después de entrar, hasta que existan las pantallas de cada rol
+// Pantalla PROVISIONAL del alumno después de entrar, hasta que exista su agenda
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import Cabecera from "../componentes/Cabecera";
 import { Perfil, Rol, supabase } from "../supabase";

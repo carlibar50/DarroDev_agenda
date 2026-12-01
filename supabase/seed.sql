@@ -70,7 +70,9 @@ insert into public.imagen_contrasena (id, nombre, imagen_url) overriding system 
   (6, 'pelota',   'https://static.arasaac.org/pictograms/3241/3241_300.png'),
   (7, 'manzana',  'https://static.arasaac.org/pictograms/2462/2462_300.png'),
   (8, 'flor',     'https://static.arasaac.org/pictograms/3102/3102_300.png'),
-  (9, 'estrella', 'https://static.arasaac.org/pictograms/2752/2752_300.png');
+  (9, 'estrella', 'https://static.arasaac.org/pictograms/2752/2752_300.png')
+-- La migración 20261201100000 ya crea estas 9 imágenes con los mismos ids
+on conflict (id) do nothing;
 select setval(pg_get_serial_sequence('public.imagen_contrasena', 'id'), 9);
 select setval(pg_get_serial_sequence('public.aula', 'id'), 1);
 

@@ -11,6 +11,7 @@ App de agenda accesible para el alumnado PTVAL del Colegio Fundación Purísima 
 | `migrations/20261110172255_cambios_panel_fernando.sql` | Renombra `perfil` → `usuario`, `vinculo` → `familiar_alumno` y el rol `estudiante` → `alumno`. Rehace `preferencias` y añade `aula`, `categoria`, `realizacion` y la contraseña de imágenes (`imagen_contrasena`, `panel_contrasena`, `contrasena_alumno`) |
 | `migrations/20261110180000_arreglar_funciones.sql` | Actualiza funciones y triggers a los nombres nuevos y comprueba que el tutor de un aula tenga rol tutor |
 | `migrations/20261119120000_login_alumno.sql` | Funciones del login del alumno (`aulas_login`, `alumnos_de_aula`, `panel_login`) y tabla `intento_login` |
+| `migrations/20261130200000_categorias_tarea.sql` | Categorías `Ocio` y `Educativa`, que la familia elige como "Tipo" al crear una tarea (`tarea.tipo` sigue diciendo si es en casa o en el colegio) |
 | `seed.sql` | Datos de prueba **solo para entorno local** (contraseñas conocidas) |
 
 Proyecto remoto: Supabase "DGP MDA" (ya tiene aplicadas las migraciones).
@@ -28,6 +29,7 @@ No cambiar tablas a mano desde el panel: todo cambio va en una migración para q
 - Sin sesión solo se puede llamar a `aulas_login`, `alumnos_de_aula` y `panel_login`, que nunca devuelven contraseñas.
 - La contraseña del alumno la comprueba la Edge Function `login-alumno` con la clave de servicio. Guarda cada intento en `intento_login` y rechaza el login si los 5 últimos intentos de los últimos 10 minutos han fallado (riesgo de la propuesta técnica). Si es correcta devuelve un `token_hash` que la app canjea con `supabase.auth.verifyOtp({ type: "magiclink", token_hash })`, y así el alumno tiene una sesión normal de Supabase sin escribir nada.
 - Las cuentas las crea la Edge Function `crear-usuario`, que comprueba que quien llama es admin. Al crear la cuenta, el trigger `crear_perfil` añade su fila en `usuario`. Los alumnos reciben un correo interno que nunca ven.
+- Las cuentas las elimina la Edge Function `eliminar-usuario`, también solo para el admin. Al borrar la cuenta de Auth se borra en cascada su fila de `usuario` y lo que depende de ella. No deja eliminar la propia cuenta, a otro admin ni a un tutor que todavía lleve un aula (`aula.tutor_id` es obligatorio).
 
 Subir al proyecto de Supabase:
 
@@ -35,6 +37,7 @@ Subir al proyecto de Supabase:
 supabase db push
 supabase functions deploy login-alumno --no-verify-jwt
 supabase functions deploy crear-usuario
+supabase functions deploy eliminar-usuario
 ```
 
 `login-alumno` se despliega sin verificar JWT porque el alumno todavía no tiene sesión cuando la llama.

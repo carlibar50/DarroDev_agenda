@@ -1,0 +1,368 @@
+// Login del alumno en tres pasos, sin escribir correos:
+//  1. Elige su clase (si solo hay una, se salta)
+//  2. Se elige a sí mismo por su foto
+//  3. Pulsa sus imágenes en orden (o escribe su contraseña si la tiene de texto)
+// La contraseña la comprueba la edge function login-alumno, que bloquea 10 minutos tras 5 fallos.
+import * as Speech from "expo-speech";
+import { useEffect, useState } from "react";
+import {
+  AccessibilityInfo,
+  ActivityIndicator,
+  BackHandler,
+  Image,
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+  useWindowDimensions,
+} from "react-native";
+import { AulaLogin, alumnosDeAula, aulasLogin, entrarAlumno, panelLogin } from "../agenda";
+import Avatar from "../componentes/Avatar";
+import Aviso from "../componentes/Aviso";
+import Cabecera from "../componentes/Cabecera";
+import Campo from "../componentes/Campo";
+import { AlumnoLogin, ImagenPanel, Perfil } from "../supabase";
+import { colores } from "../tema";
+
+type Paso = "aula" | "alumno" | "contrasena";
+const MAX_IMAGENES = 4;
+
+export default function LoginAlumno({ volver, dentro }: { volver: () => void; dentro: (p: Perfil) => void }) {
+  const { width } = useWindowDimensions();
+  const compacta = width < 700;
+
+  const [paso, setPaso] = useState<Paso>("aula");
+  const [aulas, setAulas] = useState<AulaLogin[] | null>(null);
+  const [aula, setAula] = useState<AulaLogin | null>(null);
+  const [alumnos, setAlumnos] = useState<AlumnoLogin[] | null>(null);
+  const [alumno, setAlumno] = useState<AlumnoLogin | null>(null);
+  const [panel, setPanel] = useState<ImagenPanel[] | null>(null);
+  const [secuencia, setSecuencia] = useState<number[]>([]); // ids de imagen en el orden pulsado
+  const [texto, setTexto] = useState("");
+  const [entrando, setEntrando] = useState(false);
+  const [fallo, setFallo] = useState<{ titulo: string; detalle?: string } | null>(null);
+  const [soloUnaAula, setSoloUnaAula] = useState(false);
+
+  function mostrarFallo(titulo: string, detalle?: string) {
+    setFallo({ titulo, detalle });
+    AccessibilityInfo.announceForAccessibility(detalle ? `${titulo} ${detalle}` : titulo);
+    Speech.speak(titulo, { language: "es-ES" });
+  }
+
+  // El error de verdad va a la consola (F12 en el navegador) para poder saber qué ha fallado
+  const sinConexion = (e?: unknown) => {
+    console.warn("Login del alumno:", e);
+    mostrarFallo("No se ha podido cargar.", "Revisa la conexión a internet y vuelve a intentarlo.");
+  };
+
+  useEffect(() => {
+    aulasLogin()
+      .then((a) => {
+        setAulas(a);
+        if (a.length === 1) {
+          setSoloUnaAula(true);
+          elegirAula(a[0]);
+        }
+      })
+      .catch((e) => {
+        setAulas([]);
+        sinConexion(e);
+      });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  function elegirAula(a: AulaLogin) {
+    setAula(a);
+    setAlumnos(null);
+    setFallo(null);
+    setPaso("alumno");
+    alumnosDeAula(a.id)
+      .then(setAlumnos)
+      .catch((e) => {
+        setAlumnos([]);
+        sinConexion(e);
+      });
+  }
+
+  function elegirAlumno(a: AlumnoLogin) {
+    setAlumno(a);
+    setSecuencia([]);
+    setTexto("");
+    setFallo(null);
+    setPanel(null);
+    setPaso("contrasena");
+    if (a.tipo_contrasena === "imagenes") {
+      panelLogin(a.id)
+        .then(setPanel)
+        .catch((e) => {
+          setPanel([]);
+          sinConexion(e);
+        });
+    }
+  }
+
+  function atras() {
+    setFallo(null);
+    if (paso === "contrasena") setPaso("alumno");
+    else if (paso === "alumno" && !soloUnaAula) setPaso("aula");
+    else volver();
+  }
+
+  // Botón atrás de Android: un paso atrás
+  useEffect(() => {
+    const sub = BackHandler.addEventListener("hardwareBackPress", () => {
+      atras();
+      return true;
+    });
+    return () => sub.remove();
+  });
+
+  function pulsarImagen(img: ImagenPanel) {
+    Speech.stop();
+    Speech.speak(img.nombre, { language: "es-ES" });
+    setFallo(null);
+    if (secuencia.includes(img.imagen_id) || secuencia.length >= MAX_IMAGENES) return;
+    setSecuencia([...secuencia, img.imagen_id]);
+  }
+
+  async function entrar() {
+    if (!alumno || entrando) return;
+    if (alumno.tipo_contrasena === "imagenes" && secuencia.length < 3) return mostrarFallo("Pulsa tus imágenes en orden.");
+    if (alumno.tipo_contrasena === "texto" && !texto) return mostrarFallo("Escribe tu contraseña.");
+    setEntrando(true);
+    setFallo(null);
+    const r = await entrarAlumno(alumno.id, alumno.tipo_contrasena === "imagenes" ? { secuencia } : { texto });
+    setEntrando(false);
+    if ("perfil" in r) {
+      Speech.stop();
+      return dentro(r.perfil);
+    }
+    setSecuencia([]);
+    setTexto("");
+    if (r.fallo === "incorrecta") mostrarFallo("No es tu contraseña. Prueba otra vez.");
+    else if (r.fallo === "bloqueado") mostrarFallo("Has probado muchas veces.", "Espera 10 minutos o pide ayuda a tu tutor.");
+    else mostrarFallo("No se ha podido entrar.", "Revisa la conexión a internet y vuelve a intentarlo.");
+  }
+
+  // ------------------------------------------------------------------ contenido de cada paso
+  let titulo: string;
+  let voz: string;
+  let contenido;
+
+  if (paso === "aula") {
+    titulo = "¿Cuál es tu clase?";
+    voz = `${titulo} ${(aulas ?? []).map((a) => a.nombre).join(", ")}.`;
+    contenido =
+      aulas === null ? (
+        <Cargando />
+      ) : aulas.length === 0 ? (
+        <Text style={estilos.ayuda}>Todavía no hay clases con alumnos. Pide ayuda a tu tutor.</Text>
+      ) : (
+        <View style={estilos.rejilla}>
+          {aulas.map((a) => (
+            <Pressable
+              key={a.id}
+              onPress={() => elegirAula(a)}
+              accessibilityRole="button"
+              accessibilityLabel={a.nombre}
+              style={({ pressed }) => [estilos.tarjeta, compacta ? { width: "100%" } : { width: 260 }, pressed && { borderColor: colores.primario }]}
+            >
+              <View style={[estilos.circuloAula, { backgroundColor: a.color }]} />
+              <Text style={estilos.nombre}>{a.nombre}</Text>
+              <Text style={estilos.ayuda}>{a.curso}</Text>
+            </Pressable>
+          ))}
+        </View>
+      );
+  } else if (paso === "alumno") {
+    titulo = "¿Quién eres?";
+    voz = `${titulo} Busca tu foto y púlsala.`;
+    contenido =
+      alumnos === null ? (
+        <Cargando />
+      ) : alumnos.length === 0 ? (
+        <Text style={estilos.ayuda}>No hay alumnos en esta clase.</Text>
+      ) : (
+        <View style={estilos.rejilla}>
+          {alumnos.map((a) => (
+            <Pressable
+              key={a.id}
+              onPress={() => elegirAlumno(a)}
+              accessibilityRole="button"
+              accessibilityLabel={a.nombre}
+              style={({ pressed }) => [estilos.tarjeta, { width: compacta ? 150 : 200 }, pressed && { borderColor: colores.primario }]}
+            >
+              <Avatar tamano={compacta ? 96 : 130} color={colores.alumno} fotoUrl={a.foto_url} />
+              <Text style={estilos.nombre} numberOfLines={2}>
+                {a.nombre}
+              </Text>
+            </Pressable>
+          ))}
+        </View>
+      );
+  } else if (alumno?.tipo_contrasena === "imagenes") {
+    titulo = `Hola, ${alumno.nombre}`;
+    voz = `Hola, ${alumno.nombre}. Pulsa tus imágenes en orden y luego pulsa Entrar.`;
+    const lado = compacta ? Math.min(104, (width - 40 - 24) / 3) : 150;
+    contenido =
+      panel === null ? (
+        <Cargando />
+      ) : (
+        <View style={{ alignItems: "center", gap: 20 }}>
+          <Text style={estilos.ayuda}>Pulsa tus imágenes en orden.</Text>
+          {/* Huecos de la contraseña: se rellenan con un punto al pulsar (no se enseña qué imagen) */}
+          <View style={{ flexDirection: "row", gap: 14 }} accessibilityLabel={`Has pulsado ${secuencia.length} imágenes`}>
+            {Array.from({ length: MAX_IMAGENES }, (_, i) => (
+              <View key={i} style={[estilos.hueco, i < secuencia.length && estilos.huecoLleno]} />
+            ))}
+          </View>
+          <View style={{ width: lado * 3 + 24, flexDirection: "row", flexWrap: "wrap", gap: 12 }}>
+            {panel.map((img) => {
+              const pulsada = secuencia.includes(img.imagen_id);
+              return (
+                <Pressable
+                  key={img.posicion}
+                  onPress={() => pulsarImagen(img)}
+                  accessibilityRole="button"
+                  accessibilityLabel={img.nombre}
+                  style={({ pressed }) => [
+                    estilos.imagen,
+                    { width: lado, height: lado },
+                    pulsada && { borderColor: colores.primario, borderWidth: 4 },
+                    pressed && { opacity: 0.7 },
+                  ]}
+                >
+                  <Image source={{ uri: img.imagen_url }} style={{ width: lado - 24, height: lado - 24 }} resizeMode="contain" />
+                </Pressable>
+              );
+            })}
+          </View>
+          <View style={{ flexDirection: "row", gap: 16, flexWrap: "wrap", justifyContent: "center" }}>
+            <Pressable
+              onPress={() => setSecuencia(secuencia.slice(0, -1))}
+              disabled={secuencia.length === 0 || entrando}
+              accessibilityRole="button"
+              accessibilityLabel="Borrar la última"
+              style={({ pressed }) => [estilos.botonSecundario, secuencia.length === 0 && { opacity: 0.4 }, pressed && { backgroundColor: colores.seleccionado }]}
+            >
+              <Text style={estilos.textoSecundario}>Borrar</Text>
+            </Pressable>
+            <BotonEntrar activo={secuencia.length >= 3} entrando={entrando} onPress={entrar} />
+          </View>
+        </View>
+      );
+  } else {
+    titulo = `Hola, ${alumno?.nombre ?? ""}`;
+    voz = `${titulo}. Escribe tu contraseña y pulsa Entrar.`;
+    contenido = (
+      <View style={{ width: "100%", maxWidth: 480, alignSelf: "center", gap: 20 }}>
+        <Campo
+          etiqueta="Tu contraseña"
+          value={texto}
+          onChangeText={(t: string) => (setTexto(t), setFallo(null))}
+          secureTextEntry
+          autoCapitalize="none"
+          autoCorrect={false}
+          onSubmitEditing={entrar}
+          returnKeyType="go"
+        />
+        <BotonEntrar activo={texto.length > 0} entrando={entrando} onPress={entrar} />
+      </View>
+    );
+  }
+
+  const subtitulo = paso === "alumno" && aula ? aula.nombre : null;
+
+  return (
+    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: colores.fondo }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+      <View style={[estilos.pantalla, { paddingHorizontal: compacta ? 20 : 48 }]}>
+        <Cabecera textoVoz={voz} volver={atras} conMarca={!compacta} />
+        <ScrollView contentContainerStyle={{ paddingBottom: 32, gap: 24 }} keyboardShouldPersistTaps="handled">
+          <View style={{ alignItems: "center", marginTop: 16, gap: 4 }}>
+            <Text style={[estilos.titulo, compacta && { fontSize: 32 }]} accessibilityRole="header">
+              {titulo}
+            </Text>
+            {subtitulo ? <Text style={estilos.ayuda}>{subtitulo}</Text> : null}
+          </View>
+          {fallo ? <Aviso titulo={fallo.titulo} detalle={fallo.detalle} /> : null}
+          {contenido}
+        </ScrollView>
+      </View>
+    </KeyboardAvoidingView>
+  );
+}
+
+function Cargando() {
+  return <ActivityIndicator size="large" color={colores.primario} style={{ marginTop: 48 }} />;
+}
+
+function BotonEntrar({ activo, entrando, onPress }: { activo: boolean; entrando: boolean; onPress: () => void }) {
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={!activo || entrando}
+      accessibilityRole="button"
+      accessibilityLabel="Entrar"
+      accessibilityState={{ disabled: !activo || entrando, busy: entrando }}
+      style={({ pressed }) => [estilos.botonEntrar, (!activo || entrando) && { opacity: 0.5 }, pressed && { opacity: 0.8 }]}
+    >
+      {entrando ? <ActivityIndicator color={colores.primarioTexto} /> : null}
+      <Text style={estilos.textoEntrar}>{entrando ? "Entrando..." : "Entrar"}</Text>
+    </Pressable>
+  );
+}
+
+const estilos = StyleSheet.create({
+  pantalla: { flex: 1, paddingTop: 40 },
+  titulo: { fontSize: 42, fontWeight: "800", color: colores.texto, textAlign: "center" },
+  ayuda: { fontSize: 20, color: colores.textoSuave, textAlign: "center" },
+  rejilla: { flexDirection: "row", flexWrap: "wrap", gap: 20, justifyContent: "center" },
+  tarjeta: {
+    alignItems: "center",
+    gap: 12,
+    padding: 20,
+    borderRadius: 28,
+    borderWidth: 3,
+    borderColor: colores.borde,
+    backgroundColor: colores.tarjeta,
+  },
+  circuloAula: { width: 90, height: 90, borderRadius: 45 },
+  nombre: { fontSize: 24, fontWeight: "800", color: colores.texto, textAlign: "center" },
+  hueco: { width: 26, height: 26, borderRadius: 13, borderWidth: 3, borderColor: colores.bordeCampo },
+  huecoLleno: { backgroundColor: colores.primario, borderColor: colores.primario },
+  imagen: {
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: 24,
+    borderWidth: 2,
+    borderColor: colores.borde,
+    backgroundColor: colores.tarjeta,
+  },
+  botonSecundario: {
+    minHeight: 72,
+    minWidth: 160,
+    paddingHorizontal: 28,
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: 36,
+    borderWidth: 3,
+    borderColor: colores.primario,
+    backgroundColor: colores.tarjeta,
+  },
+  textoSecundario: { fontSize: 24, fontWeight: "800", color: colores.primario },
+  botonEntrar: {
+    flexDirection: "row",
+    gap: 12,
+    minHeight: 72,
+    minWidth: 220,
+    paddingHorizontal: 32,
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: 36,
+    backgroundColor: colores.primario,
+  },
+  textoEntrar: { fontSize: 26, fontWeight: "800", color: colores.primarioTexto },
+});
