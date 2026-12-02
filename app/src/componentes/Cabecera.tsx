@@ -49,10 +49,11 @@ export default function Cabecera({
       <Pressable
         onPress={leer}
         accessibilityRole="button"
-        accessibilityLabel="Escuchar"
+        accessibilityLabel="Escuchar pantalla"
         style={({ pressed }) => [estilos.botonVoz, pressed && { borderColor: colores.primario }]}
       >
         <Pictograma nombre="escuchar" tamano={28} />
+        <Text style={estilos.textoBoton}>Escuchar</Text>
       </Pressable>
     </View>
   );
@@ -79,13 +80,15 @@ const estilos = StyleSheet.create({
   botonVoz: {
     position: "absolute",
     right: 0,
-    width: 64,
     height: 64,
+    paddingHorizontal: 24,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
     borderRadius: 32,
     borderWidth: 2,
     borderColor: colores.borde,
     backgroundColor: colores.tarjeta,
-    alignItems: "center",
-    justifyContent: "center",
   },
+  textoBoton: { fontSize: 22, fontWeight: "700", color: colores.primario },
 });

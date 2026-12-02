@@ -33,7 +33,12 @@ export type Perfil = {
 
 export type Aula = { id: number; nombre: string; curso: string };
 export type Alumno = { id: string; nombre: string; apellidos: string; foto_url: string | null };
-export type AlumnoLogin = { id: string; nombre: string; foto_url: string | null; tipo_contrasena: "texto" | "imagenes" };
+export type AlumnoLogin = {
+  id: string;
+  nombre: string;
+  foto_url: string | null;
+  tipo_contrasena: "imagenes" | "texto";
+};
 export type ImagenPanel = { posicion: number; imagen_id: number; nombre: string; imagen_url: string };
 
 export async function cargarPerfil(): Promise<Perfil | null> {

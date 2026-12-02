@@ -130,7 +130,7 @@ export default function LoginAlumno({ volver, dentro }: { volver: () => void; de
 
   async function entrar() {
     if (!alumno || entrando) return;
-    if (alumno.tipo_contrasena === "imagenes" && secuencia.length < 3) return mostrarFallo("Pulsa tus imágenes en orden.");
+    if (alumno.tipo_contrasena === "imagenes" && secuencia.length < 3) return mostrarFallo("Selecciona tus imágenes en orden.");
     if (alumno.tipo_contrasena === "texto" && !texto) return mostrarFallo("Escribe tu contraseña.");
     setEntrando(true);
     setFallo(null);
@@ -207,7 +207,7 @@ export default function LoginAlumno({ volver, dentro }: { volver: () => void; de
       );
   } else if (alumno?.tipo_contrasena === "imagenes") {
     titulo = `Hola, ${alumno.nombre}`;
-    voz = `Hola, ${alumno.nombre}. Pulsa tus imágenes en orden y luego pulsa Entrar.`;
+    voz = `Hola, ${alumno.nombre}. Selecciona tus imágenes en orden y luego selecciona Entrar.`;
     // El panel puede tener 4, 6 o 9 imágenes. El tamaño se calcula para que todo quepa en la pantalla
     // sin scroll: arriba el título, en medio las imágenes y abajo lo que pulsa, el error y los botones.
     const n = panel?.length ?? 9;
@@ -228,7 +228,7 @@ export default function LoginAlumno({ volver, dentro }: { volver: () => void; de
         <Cargando />
       ) : (
         <View style={{ alignItems: "center", gap: 12 }}>
-          <Text style={estilos.ayuda}>Pulsa tus imágenes en orden.</Text>
+          <Text style={estilos.ayuda}>Selecciona tus imágenes en orden.</Text>
           <View style={{ width: lado * columnas + separacion * (columnas - 1), flexDirection: "row", flexWrap: "wrap", gap: separacion }}>
             {panel.map((img) => {
               const pulsada = secuencia.includes(img.imagen_id);
@@ -255,7 +255,7 @@ export default function LoginAlumno({ volver, dentro }: { volver: () => void; de
     abajo = (
       <>
         {/* Huecos de la contraseña: se rellenan con un punto al pulsar (no se enseña qué imagen) */}
-        <View style={{ flexDirection: "row", gap: 14 }} accessibilityLabel={`Has pulsado ${secuencia.length} imágenes`}>
+        <View style={{ flexDirection: "row", gap: 14 }} accessibilityLabel={`Has seleccionado ${secuencia.length} imágenes`}>
           {Array.from({ length: MAX_IMAGENES }, (_, i) => (
             <View key={i} style={[estilos.hueco, i < secuencia.length && estilos.huecoLleno]} />
           ))}
@@ -277,7 +277,7 @@ export default function LoginAlumno({ volver, dentro }: { volver: () => void; de
     );
   } else {
     titulo = `Hola, ${alumno?.nombre ?? ""}`;
-    voz = `${titulo}. Escribe tu contraseña y pulsa Entrar.`;
+    voz = `${titulo}. Escribe tu contraseña y selecciona Entrar.`;
     contenido = (
       <View style={{ width: "100%", maxWidth: 480, alignSelf: "center", gap: 20 }}>
         <Campo

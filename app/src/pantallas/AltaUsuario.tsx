@@ -161,7 +161,7 @@ export default function AltaUsuario({
 
   function validar(): Errores {
     const e: Errores = {};
-    if (rol === "alumno" && !foto) e.foto = "Falta la foto. El alumno la pulsará para entrar.";
+  // if (rol === "alumno" && !foto) e.foto = "Falta la foto. El alumno la pulsará para entrar.";
     if (!nombre.trim()) e.nombre = "Escribe el nombre.";
     if (!apellidos.trim()) e.apellidos = "Escribe los apellidos.";
     if (rol !== "alumno") {

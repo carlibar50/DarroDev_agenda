@@ -1,6 +1,6 @@
 // Colores comunes de la interfaz, sacados del diseño
 export const colores = {
-  fondo: "#F3F2F8",
+  fondo: "#E3DFF5",
   tarjeta: "#FFFFFF",
   borde: "#DCD9EE",
   texto: "#1E1A4D",
