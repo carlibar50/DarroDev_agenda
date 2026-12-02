@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { Image, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import { Ajustes, Estado, Momento, TEXTO_MOMENTO, TareaAlumno, aMinutos } from "../agenda";
 import { ESCALAS, PALETAS } from "../temaAlumno";
+import Pictograma from "../componentes/Pictograma";
 import Reloj from "../componentes/Reloj";
 
 const hablar = (texto: string) => {
@@ -172,7 +173,12 @@ export default function DetalleTarea({
             accessibilityState={{ disabled: empezada }}
             style={({ pressed }) => [estilos.boton, { backgroundColor: p.primario }, empezada && { opacity: 0.45 }, pressed && { opacity: 0.8 }]}
           >
-            <Text style={[estilos.textoBoton, { color: p.sobrePrimario, fontSize: s(22) }]}>{empezada ? "EMPEZADA" : "▶ EMPEZAR"}</Text>
+            <View style={estilos.contenidoBoton}>
+              <View style={estilos.fichaPictograma}>
+                <Pictograma nombre="empezar" tamano={44} />
+              </View>
+              <Text style={[estilos.textoBoton, { color: p.sobrePrimario, fontSize: s(22) }]}>{empezada ? "EMPEZADA" : "EMPEZAR"}</Text>
+            </View>
           </Pressable>
           <Pressable
             onPress={terminar}
@@ -180,7 +186,12 @@ export default function DetalleTarea({
             accessibilityLabel="Terminé"
             style={({ pressed }) => [estilos.boton, { backgroundColor: p.ok }, pressed && { opacity: 0.8 }]}
           >
-            <Text style={[estilos.textoBoton, { color: p.sobreOk, fontSize: s(22) }]}>✓ TERMINÉ</Text>
+            <View style={estilos.contenidoBoton}>
+              <View style={estilos.fichaPictograma}>
+                <Pictograma nombre="terminar" tamano={44} />
+              </View>
+              <Text style={[estilos.textoBoton, { color: p.sobreOk, fontSize: s(22) }]}>TERMINÉ</Text>
+            </View>
           </Pressable>
         </View>
       ) : (
@@ -289,6 +300,9 @@ const estilos = StyleSheet.create({
   botones: { flexDirection: "row", flexWrap: "wrap", gap: 14 },
   boton: { flexGrow: 1, flexBasis: 160, minHeight: 76, borderRadius: 22, alignItems: "center", justifyContent: "center", paddingHorizontal: 16 },
   textoBoton: { fontWeight: "900", letterSpacing: 0.5 },
+  contenidoBoton: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 12 },
+  // Ficha blanca para que el pictograma se vea igual sobre cualquier color de botón o tema
+  fichaPictograma: { width: 56, height: 56, borderRadius: 14, backgroundColor: "#FFFFFF", alignItems: "center", justifyContent: "center" },
   enlace: { minHeight: 48, justifyContent: "center", alignSelf: "flex-start" },
   tituloPasos: { fontWeight: "800" },
   paso: { flexDirection: "row", alignItems: "center", gap: 14, minHeight: 68, paddingHorizontal: 14, paddingVertical: 10, borderRadius: 18, borderWidth: 2 },

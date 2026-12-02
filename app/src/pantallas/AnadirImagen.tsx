@@ -161,6 +161,7 @@ export default function AnadirImagen({
               <TarjetaOpcion
                 vertical
                 titulo="De la galería"
+                pictograma="galeria"
                 subtitulo="Fotos de la tablet"
                 color={colores.alumno}
                 elegida={origen === "galeria"}
@@ -169,6 +170,7 @@ export default function AnadirImagen({
               <TarjetaOpcion
                 vertical
                 titulo="Hacer una foto"
+                pictograma="camara"
                 subtitulo="Con la cámara"
                 color={colores.okFondo}
                 elegida={origen === "camara"}
@@ -177,6 +179,7 @@ export default function AnadirImagen({
               <TarjetaOpcion
                 vertical
                 titulo="Pictograma"
+                pictograma="buscar"
                 subtitulo="Buscar en ARASAAC"
                 color={colores.okFondo}
                 elegida={origen === "pictograma"}

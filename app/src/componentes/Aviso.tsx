@@ -11,7 +11,7 @@ export default function Aviso({ titulo, detalle, tipo = "error" }: { titulo: str
       accessibilityRole="alert"
       accessibilityLiveRegion={tipo === "error" ? "assertive" : "polite"}
     >
-      <Pictograma tamano={28} />
+      <Pictograma nombre={tipo === "error" ? "no" : "correcto"} tamano={32} />
       <View style={{ flex: 1, gap: 4 }}>
         <Text style={[estilos.titulo, { color }]}>{titulo}</Text>
         {detalle ? <Text style={estilos.detalle}>{detalle}</Text> : null}

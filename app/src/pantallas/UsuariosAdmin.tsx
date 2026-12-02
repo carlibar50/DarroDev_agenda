@@ -131,7 +131,7 @@ export default function UsuariosAdmin({ ancha, crear }: { ancha: boolean; crear:
             accessibilityLabel="Crear usuario"
             style={({ pressed }) => [estilos.botonCrear, pressed && { opacity: 0.8 }]}
           >
-            <Pictograma tamano={24} />
+            <Pictograma nombre="anadir" tamano={28} />
             <Text style={estilos.textoBotonCrear}>Crear usuario</Text>
           </Pressable>
         </View>
@@ -228,7 +228,7 @@ function FilaUsuario({
           accessibilityLabel={`Eliminar a ${nombreCompleto}`}
           style={({ pressed }) => [estilos.botonEliminar, pressed && { backgroundColor: colores.errorFondo }]}
         >
-          <Pictograma tamano={20} />
+          <Pictograma nombre="papelera" tamano={24} />
           <Text style={estilos.textoEliminar}>Eliminar</Text>
         </Pressable>
       </View>

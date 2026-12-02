@@ -18,7 +18,7 @@ export default function Avatar({ tamano, color, fotoUrl }: { tamano: number; col
       {fotoUrl ? (
         <Image source={{ uri: fotoUrl }} style={{ width: tamano, height: tamano }} resizeMode="cover" />
       ) : (
-        <Pictograma tamano={tamano * 0.6} />
+        <Pictograma nombre="persona" tamano={tamano * 0.6} />
       )}
     </View>
   );

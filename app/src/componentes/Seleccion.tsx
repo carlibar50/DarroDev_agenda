@@ -5,6 +5,7 @@ import { ReactNode } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { colores } from "../tema";
 import Pictograma from "./Pictograma";
+import { NombrePictograma } from "../pictogramas";
 
 export function TituloPaso({ numero, texto }: { numero: number; texto: string }) {
   return (
@@ -32,6 +33,7 @@ export function TarjetaOpcion({
   titulo,
   subtitulo,
   color,
+  pictograma,
   elegida,
   onPress,
   vertical = false,
@@ -40,6 +42,7 @@ export function TarjetaOpcion({
   titulo: string;
   subtitulo?: string;
   color: string; // fondo del círculo del pictograma
+  pictograma?: NombrePictograma;
   elegida: boolean;
   onPress: () => void;
   vertical?: boolean; // pictograma encima del texto ("Con texto" / "Con imágenes")
@@ -59,7 +62,7 @@ export function TarjetaOpcion({
       ]}
     >
       <View style={[estilos.circulo, { backgroundColor: color }]}>
-        <Pictograma tamano={30} />
+        <Pictograma nombre={pictograma} tamano={30} />
       </View>
       <View style={vertical ? { alignItems: "center" } : { flex: 1 }}>
         <Text style={[estilos.tituloTarjeta, vertical && { textAlign: "center" }]}>{titulo}</Text>

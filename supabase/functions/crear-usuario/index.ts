@@ -10,9 +10,9 @@
  * Alumno:   + { aula_id } y una de estas dos contraseñas:
  *             - de texto:    { password }
  *             - de imágenes: { panel, secuencia_posiciones }
- *               panel: las 9 imágenes en orden. Cada una es el id de una imagen común
+ *               panel: 4, 6 o 9 imágenes en orden. Cada una es el id de una imagen común
  *                      o { nombre, imagen_url } si es una imagen propia nueva (se guarda para ese alumno).
- *               secuencia_posiciones: de 3 a 4 posiciones del panel (1 a 9) en el orden de la contraseña.
+ *               secuencia_posiciones: de 3 a 4 posiciones del panel (de 1 al tamaño del panel) en el orden de la contraseña.
  *             (Se sigue aceptando el formato antiguo: panel con 9 ids y secuencia con 3 o 4 ids.)
  *
  * Si algo falla después de crear la cuenta, se borra la cuenta para no dejar un usuario a medias.
@@ -122,8 +122,8 @@ Deno.serve(async (req) => {
 
     if (Array.isArray(d.panel)) {
       panel = d.panel as HuecoPanel[];
-      if (panel.length !== 9 || !panel.every((h) => esEntero(h) || esImagenNueva(h))) {
-        return responder({ error: "El panel debe tener 9 imágenes" }, 400);
+      if (![4, 6, 9].includes(panel.length) || !panel.every((h) => esEntero(h) || esImagenNueva(h))) {
+        return responder({ error: "El panel debe tener 4, 6 o 9 imágenes" }, 400);
       }
       const ids = panel.filter(esEntero);
       if (new Set(ids).size !== ids.length) return responder({ error: "El panel no puede repetir imágenes" }, 400);
@@ -146,7 +146,7 @@ Deno.serve(async (req) => {
       if (!posiciones || posiciones.length < 3 || posiciones.length > 4) {
         return responder({ error: "La contraseña debe tener 3 o 4 imágenes" }, 400);
       }
-      if (!posiciones.every((p) => Number.isInteger(p) && p >= 1 && p <= 9) || new Set(posiciones).size !== posiciones.length) {
+      if (!posiciones.every((p) => Number.isInteger(p) && p >= 1 && p <= panel!.length) || new Set(posiciones).size !== posiciones.length) {
         return responder({ error: "Las imágenes de la contraseña tienen que estar en el panel y no repetirse" }, 400);
       }
     } else if (!password || password.length < 8) {

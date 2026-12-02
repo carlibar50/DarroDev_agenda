@@ -2,8 +2,9 @@
 import { Pressable, StyleSheet } from "react-native";
 import { colores } from "../tema";
 import Pictograma from "./Pictograma";
+import { NombrePictograma } from "../pictogramas";
 
-export default function BotonIcono({ etiqueta, onPress }: { etiqueta: string; onPress: () => void }) {
+export default function BotonIcono({ etiqueta, pictograma, onPress }: { etiqueta: string; pictograma: NombrePictograma; onPress: () => void }) {
   return (
     <Pressable
       onPress={onPress}
@@ -11,7 +12,7 @@ export default function BotonIcono({ etiqueta, onPress }: { etiqueta: string; on
       accessibilityLabel={etiqueta}
       style={({ pressed }) => [estilos.boton, pressed && { borderColor: colores.primario }]}
     >
-      <Pictograma tamano={22} />
+      <Pictograma nombre={pictograma} tamano={22} />
     </Pressable>
   );
 }

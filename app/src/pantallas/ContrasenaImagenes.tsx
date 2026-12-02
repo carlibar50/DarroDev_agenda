@@ -1,4 +1,4 @@
-// Contraseña de imágenes de un alumno: el panel de 9 imágenes que verá al entrar y la secuencia
+// Contraseña de imágenes de un alumno: el panel (4, 6 o 9 imágenes) que verá al entrar y la secuencia
 // de 3 o 4 que tiene que pulsar. Cada alumno puede tener sus propias imágenes en el panel.
 // Esta pantalla solo cambia el borrador; se guarda todo junto al pulsar "Guardar usuario".
 import { useState } from "react";
@@ -19,7 +19,7 @@ export default function ContrasenaImagenes({
   cambiarSecuencia,
 }: {
   nombreAlumno: string;
-  panel: ImagenContrasena[]; // siempre 9
+  panel: ImagenContrasena[]; // 4, 6 o 9, según lo que se haya elegido en el paso anterior
   secuencia: number[]; // posiciones del panel (0 a 8) en el orden de la contraseña
   comunes: ImagenContrasena[];
   ancha: boolean;
@@ -115,7 +115,7 @@ export default function ContrasenaImagenes({
         <View style={estilos.cabeceraPanel}>
           <View style={{ flex: 1, minWidth: 220 }}>
             <Text style={estilos.subtitulo}>
-              Panel de {nombreAlumno} <Text style={estilos.ayuda}>(9 imágenes)</Text>
+              Panel de {nombreAlumno} <Text style={estilos.ayuda}>({panel.length} imágenes)</Text>
             </Text>
             <Text style={estilos.ayuda}>Son las imágenes que verá {nombreAlumno} al entrar. Toca el lápiz para cambiar una.</Text>
           </View>
@@ -164,7 +164,7 @@ export default function ContrasenaImagenes({
                   </View>
                 ) : null}
                 <View style={estilos.lapiz}>
-                  <BotonIcono etiqueta={`Cambiar ${imagen.nombre}`} onPress={() => abrir(i)} />
+                  <BotonIcono etiqueta={`Cambiar ${imagen.nombre}`} pictograma="editar" onPress={() => abrir(i)} />
                 </View>
               </View>
             );

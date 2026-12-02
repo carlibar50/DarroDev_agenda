@@ -114,9 +114,9 @@ export default function ImagenTarea({
             </Text>
 
             <View style={[{ flexDirection: "row", gap: 14 }, !ancha && { flexDirection: "column" }]} accessibilityRole="radiogroup">
-              <TarjetaOpcion vertical titulo="Pictograma" subtitulo="Buscar en ARASAAC" color={colores.alumno} elegida={origen === "pictograma"} onPress={() => elegirOrigen("pictograma")} />
-              <TarjetaOpcion vertical titulo="De la galería" subtitulo="Una foto guardada" color={colores.okFondo} elegida={origen === "galeria"} onPress={() => elegirOrigen("galeria")} />
-              <TarjetaOpcion vertical titulo="Hacer una foto" subtitulo="Con la cámara" color={colores.okFondo} elegida={origen === "camara"} onPress={() => elegirOrigen("camara")} />
+              <TarjetaOpcion vertical pictograma="buscar" titulo="Pictograma" subtitulo="Buscar en ARASAAC" color={colores.alumno} elegida={origen === "pictograma"} onPress={() => elegirOrigen("pictograma")} />
+              <TarjetaOpcion vertical pictograma="galeria" titulo="De la galería" subtitulo="Una foto guardada" color={colores.okFondo} elegida={origen === "galeria"} onPress={() => elegirOrigen("galeria")} />
+              <TarjetaOpcion vertical pictograma="camara" titulo="Hacer una foto" subtitulo="Con la cámara" color={colores.okFondo} elegida={origen === "camara"} onPress={() => elegirOrigen("camara")} />
             </View>
 
             {origen === "pictograma" ? (
@@ -124,7 +124,7 @@ export default function ImagenTarea({
                 <TextInput
                   value={busqueda}
                   onChangeText={setBusqueda}
-                  placeholder="Escribe una palabra: lavarse, comer, mochila..."
+                  placeholder="Escribe una palabra: lavar, comer, mochila..."
                   placeholderTextColor={colores.bordeCampo}
                   accessibilityLabel="Buscar pictograma en ARASAAC"
                   autoCorrect={false}

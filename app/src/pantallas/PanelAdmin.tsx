@@ -59,9 +59,9 @@ export default function PanelAdmin({ perfil, salir }: { perfil: Perfil; salir: (
       {ancha ? (
         <MenuLateral
           opciones={[
-            { texto: "Usuarios", activa: vista === "usuarios" || vista === "creado", onPress: () => setVista("usuarios") },
-            { texto: "Crear usuario", onPress: abrirAlta },
-            { texto: "Aulas", activa: vista === "aulas", onPress: () => setVista("aulas") },
+            { texto: "Usuarios", pictograma: "usuarios", activa: vista === "usuarios" || vista === "creado", onPress: () => setVista("usuarios") },
+            { texto: "Crear usuario", pictograma: "nuevo", onPress: abrirAlta },
+            { texto: "Aulas", pictograma: "aula", activa: vista === "aulas", onPress: () => setVista("aulas") },
           ]}
           nombre={`${perfil.nombre} ${perfil.apellidos}`}
           detalle="Administración"

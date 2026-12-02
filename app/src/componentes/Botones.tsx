@@ -64,7 +64,7 @@ export function BotonSecundario({ texto, onPress, etiqueta, desactivado, peligro
 export function Volver({ onPress, texto = "Volver" }: { onPress: () => void; texto?: string }) {
   return (
     <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={texto} style={estilos.volver}>
-      <Pictograma tamano={18} />
+      <Pictograma nombre="volver" tamano={28} />
       <Text style={estilos.textoVolver}>← {texto}</Text>
     </Pressable>
   );

@@ -15,6 +15,7 @@ import {
 } from "react-native";
 import { colores } from "../tema";
 import Pictograma from "./Pictograma";
+import { NombrePictograma } from "../pictogramas";
 
 // En web el navegador pinta su propio contorno al enfocar un campo. Se quita porque el foco ya se ve
 // en el borde morado
@@ -25,6 +26,7 @@ export default function Campo({
   conError = false,
   obligatorio = false,
   conPictograma = false,
+  pictograma,
   accesorio,
   contenedor,
   ref,
@@ -36,6 +38,7 @@ export default function Campo({
   conError?: boolean;
   obligatorio?: boolean;
   conPictograma?: boolean;
+  pictograma?: NombrePictograma; // qué pictograma va en el hueco de la izquierda
   accesorio?: ReactNode;
   contenedor?: StyleProp<ViewStyle>;
   ref?: Ref<TextInputInstance>;
@@ -49,7 +52,7 @@ export default function Campo({
         {obligatorio ? " *" : ""}
       </Text>
       <View style={[estilos.campo, { borderColor: borde }]}>
-        {conPictograma ? <Pictograma tamano={24} /> : null}
+        {conPictograma || pictograma ? <Pictograma nombre={pictograma} tamano={24} /> : null}
         <TextInput
           ref={ref}
           style={[estilos.entrada, sinContornoWeb]}

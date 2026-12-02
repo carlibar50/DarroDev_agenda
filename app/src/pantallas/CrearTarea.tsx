@@ -254,7 +254,7 @@ export default function CrearTarea({
           <Seccion titulo="Cómo se explica">
             <View style={estilos.chips} accessibilityRole="radiogroup" accessibilityLabel="Cómo se explica">
               {EXPLICACIONES.map((e) => (
-                <ChipOpcion key={e.valor} texto={e.texto} detalle={e.ayuda} elegido={explicacion === e.valor} onPress={() => setExplicacion(e.valor)} />
+                <ChipOpcion key={e.valor} texto={e.texto} detalle={e.ayuda} elegido={explicacion === e.valor} onPress={() => (setExplicacion(e.valor), setFallo(null))} />
               ))}
             </View>
             <Text style={estilos.ayuda}>{ayudaExplicacion}</Text>
@@ -371,6 +371,7 @@ export default function CrearTarea({
           else if (eligiendoImagen === "foto") setFotoUrl(url);
           else if (typeof eligiendoImagen === "number") cambiarPaso(eligiendoImagen, { imagen_url: url });
           setEligiendoImagen(null);
+          setFallo(null);
         }}
       />
     </KeyboardAvoidingView>

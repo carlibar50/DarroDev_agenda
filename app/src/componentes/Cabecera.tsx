@@ -36,13 +36,13 @@ export default function Cabecera({
           accessibilityLabel="Volver"
           style={({ pressed }) => [estilos.botonVolver, pressed && { borderColor: colores.primario }]}
         >
-          <Pictograma tamano={20} />
+          <Pictograma nombre="volver" tamano={28} />
           <Text style={estilos.textoVolver}>Volver</Text>
         </Pressable>
       ) : null}
       {conMarca ? (
         <View style={estilos.marca}>
-          <Pictograma tamano={28} />
+          <Pictograma nombre="agenda" tamano={28} />
           <Text style={estilos.textoMarca}>Mi agenda</Text>
         </View>
       ) : null}
@@ -52,7 +52,7 @@ export default function Cabecera({
         accessibilityLabel="Escuchar"
         style={({ pressed }) => [estilos.botonVoz, pressed && { borderColor: colores.primario }]}
       >
-        <Pictograma tamano={28} />
+        <Pictograma nombre="escuchar" tamano={28} />
       </Pressable>
     </View>
   );

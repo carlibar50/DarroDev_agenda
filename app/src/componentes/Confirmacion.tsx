@@ -41,7 +41,7 @@ export default function Confirmacion({
         <Pressable style={StyleSheet.absoluteFill} onPress={cerrar} accessible={false} focusable={false} />
         <View style={estilos.ventana} role="alertdialog" aria-modal aria-label={titulo}>
           <View style={[estilos.icono, { backgroundColor: peligro ? colores.peligroSuave : colores.seleccionado }]}>
-            <Pictograma tamano={40} />
+            <Pictograma nombre={peligro ? "papelera" : "salir"} tamano={44} />
           </View>
           <Text style={estilos.titulo} accessibilityRole="header">
             {titulo}

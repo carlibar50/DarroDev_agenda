@@ -29,14 +29,15 @@ import { Rol } from "../supabase";
 import { colorAvatar, colores } from "../tema";
 import { normalizar, unirNombres } from "../texto";
 import { AlumnoBuscable, DatosAlta, cargarAlumnos, crearUsuario } from "../usuarios";
+import { NombrePictograma } from "../pictogramas";
 import ContrasenaImagenes from "./ContrasenaImagenes";
 import { ResumenAlta } from "./UsuarioCreado";
 
-const ROLES: { rol: Rol; texto: string; color: string }[] = [
-  { rol: "alumno", texto: "Estudiante", color: colores.alumno },
-  { rol: "tutor", texto: "Tutor", color: colores.adulto },
-  { rol: "familiar", texto: "Familiar", color: colores.familia },
-  { rol: "admin", texto: "Administrador", color: colores.administracion },
+const ROLES: { rol: Rol; texto: string; color: string; pictograma: NombrePictograma }[] = [
+  { rol: "alumno", texto: "Estudiante", color: colores.alumno, pictograma: "alumno" },
+  { rol: "tutor", texto: "Tutor", color: colores.adulto, pictograma: "adulto" },
+  { rol: "familiar", texto: "Familiar", color: colores.familia, pictograma: "familia" },
+  { rol: "admin", texto: "Administrador", color: colores.administracion, pictograma: "administracion" },
 ];
 const NOMBRE_ROL: Record<Rol, string> = { alumno: "Estudiante", tutor: "Tutor", familiar: "Familiar", admin: "Administrador" };
 const PARENTESCOS = ["Madre", "Padre", "Tutor legal", "Otro"];
@@ -75,6 +76,7 @@ export default function AltaUsuario({
   const [busqueda, setBusqueda] = useState("");
   const [panel, setPanel] = useState<ImagenContrasena[]>([]);
   const [secuencia, setSecuencia] = useState<number[]>([]);
+  const [tamanoPanel, setTamanoPanel] = useState<4 | 6 | 9>(9); // cuántas imágenes verá el alumno al entrar
 
   const [aulas, setAulas] = useState<AulaAdmin[]>([]);
   const [alumnos, setAlumnos] = useState<AlumnoBuscable[]>([]);
@@ -123,6 +125,20 @@ export default function AltaUsuario({
     });
     return () => sub.remove();
   });
+
+  // Un panel con menos imágenes es más fácil para algunos alumnos. Al bajar se quitan las últimas y al
+  // subir se añaden imágenes comunes que no estén ya. La contraseña se queda solo con lo que sigue en el panel.
+  function cambiarTamanoPanel(n: 4 | 6 | 9) {
+    setTamanoPanel(n);
+    setPanel((actual) => {
+      if (actual.length >= n) return actual.slice(0, n);
+      const usadas = new Set(actual.map((i) => i.id));
+      const nuevas = comunes.filter((c) => !usadas.has(c.id)).slice(0, n - actual.length);
+      return [...actual, ...nuevas];
+    });
+    setSecuencia((s) => s.filter((pos) => pos < n));
+    setFallo(null);
+  }
 
   function cambiarRol(r: Rol) {
     setRol(r);
@@ -176,8 +192,8 @@ export default function AltaUsuario({
     const e = validar();
     if (Object.values(e).some(Boolean)) return mostrarErrores(e);
     if (rol === "alumno" && entrada === "imagenes") {
-      if (panel.length < 9) {
-        setFallo("El centro todavía no tiene 9 imágenes comunes. Añade imágenes propias o pide que se carguen las comunes.");
+      if (panel.length < tamanoPanel) {
+        setFallo(`El centro todavía no tiene ${tamanoPanel} imágenes comunes. Añade imágenes propias o pide que se carguen las comunes.`);
       }
       setPaso("contrasena");
       return;
@@ -188,7 +204,7 @@ export default function AltaUsuario({
   async function guardar() {
     if (guardando) return;
     if (rol === "alumno" && entrada === "imagenes") {
-      if (panel.length !== 9) return setFallo("El panel tiene que tener 9 imágenes.");
+      if (panel.length !== tamanoPanel) return setFallo(`El panel tiene que tener ${tamanoPanel} imágenes.`);
       if (secuencia.length < 3) return setFallo("Pulsa al menos 3 imágenes para la contraseña.");
     }
     setGuardando(true);
@@ -278,7 +294,7 @@ export default function AltaUsuario({
       <View style={[{ gap: 14 }, !ancha && media && estilos.filaRoles]} accessibilityRole="radiogroup">
         {ROLES.map((r) => (
           <View key={r.rol} style={!ancha && media ? { flexBasis: "47%", flexGrow: 1 } : undefined}>
-            <TarjetaOpcion titulo={r.texto} color={r.color} elegida={rol === r.rol} onPress={() => cambiarRol(r.rol)} />
+            <TarjetaOpcion titulo={r.texto} pictograma={r.pictograma} color={r.color} elegida={rol === r.rol} onPress={() => cambiarRol(r.rol)} />
           </View>
         ))}
       </View>
@@ -392,6 +408,7 @@ export default function AltaUsuario({
           <TarjetaOpcion
             vertical
             titulo="Con texto"
+            pictograma="leer"
             subtitulo="Para quien lee y escribe"
             color={colores.okFondo}
             elegida={entrada === "texto"}
@@ -400,6 +417,7 @@ export default function AltaUsuario({
           <TarjetaOpcion
             vertical
             titulo="Con imágenes"
+            pictograma="imagen"
             subtitulo="Sin leer ni escribir"
             color={colores.peligroSuave}
             elegida={entrada === "imagenes"}
@@ -407,9 +425,24 @@ export default function AltaUsuario({
           />
         </View>
         {entrada === "imagenes" ? (
-          <Nota>
-            Con imágenes, en el siguiente paso eliges las 9 imágenes de su panel y la secuencia de 3 o 4 que pulsará para entrar.
-          </Nota>
+          <>
+            <Text style={estilos.etiquetaTamano}>¿Cuántas imágenes verá al entrar?</Text>
+            <View style={estilos.opcionesTamano} accessibilityRole="radiogroup" accessibilityLabel="Número de imágenes del panel">
+              {([4, 6, 9] as const).map((n) => (
+                <ChipOpcion
+                  key={n}
+                  texto={`${n} imágenes`}
+                  detalle={n === 4 ? "Panel más sencillo" : n === 9 ? "Panel completo" : undefined}
+                  elegido={tamanoPanel === n}
+                  onPress={() => cambiarTamanoPanel(n)}
+                />
+              ))}
+            </View>
+            <Nota>
+              Con imágenes, en el siguiente paso eliges las {tamanoPanel} imágenes de su panel y la secuencia de 3 o 4 que pulsará para entrar.
+              {tamanoPanel === 4 ? " Con 4 imágenes la contraseña es más fácil de adivinar." : ""}
+            </Nota>
+          </>
         ) : (
           <CampoPassword
             valor={password}
@@ -763,6 +796,8 @@ function SelectorFoto({
 }
 
 const estilos = StyleSheet.create({
+  etiquetaTamano: { fontSize: 18, fontWeight: "700", color: colores.texto },
+  opcionesTamano: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
   centro: { flex: 1, alignItems: "center", justifyContent: "center", padding: 24 },
   texto: { fontSize: 18, color: colores.textoSuave, textAlign: "center" },
   cabecera: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 20, paddingTop: 32, paddingBottom: 8 },

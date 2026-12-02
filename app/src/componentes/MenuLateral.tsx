@@ -7,8 +7,9 @@ import { colores } from "../tema";
 import Avatar from "./Avatar";
 import Confirmacion from "./Confirmacion";
 import Pictograma from "./Pictograma";
+import { NombrePictograma } from "../pictogramas";
 
-export type OpcionMenu = { texto: string; activa?: boolean; onPress: () => void };
+export type OpcionMenu = { texto: string; pictograma?: NombrePictograma; activa?: boolean; onPress: () => void };
 
 export default function MenuLateral({
   opciones,
@@ -37,7 +38,7 @@ export default function MenuLateral({
             accessibilityState={{ selected: !!o.activa }}
             style={({ pressed }) => [estilos.opcion, o.activa && estilos.opcionActiva, pressed && { opacity: 0.7 }]}
           >
-            <Pictograma tamano={22} />
+            <Pictograma nombre={o.pictograma} tamano={22} />
             <Text style={[estilos.textoOpcion, o.activa && estilos.textoOpcionActiva]}>{o.texto}</Text>
           </Pressable>
         ))}
@@ -74,7 +75,7 @@ export function BarraSuperior({ cerrarSesion }: { cerrarSesion: () => void | Pro
 function Marca() {
   return (
     <View style={estilos.marca}>
-      <Pictograma tamano={26} />
+      <Pictograma nombre="agenda" tamano={26} />
       <Text style={estilos.textoMarca}>Mi agenda</Text>
     </View>
   );
@@ -103,7 +104,7 @@ function BotonCerrarSesion({ onPress }: { onPress: () => void | Promise<void> })
         accessibilityLabel="Cerrar sesión"
         style={({ pressed }) => [estilos.salir, pressed && { borderColor: colores.primario }]}
       >
-        <Pictograma tamano={22} />
+        <Pictograma nombre="salir" tamano={26} />
         <Text style={estilos.textoSalir}>Cerrar sesión</Text>
       </Pressable>
       <Confirmacion

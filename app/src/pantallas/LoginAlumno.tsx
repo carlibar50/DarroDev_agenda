@@ -4,7 +4,7 @@
 //  3. Pulsa sus imágenes en orden (o escribe su contraseña si la tiene de texto)
 // La contraseña la comprueba la edge function login-alumno, que bloquea 10 minutos tras 5 fallos.
 import * as Speech from "expo-speech";
-import { useEffect, useState } from "react";
+import { ReactNode, useEffect, useState } from "react";
 import {
   AccessibilityInfo,
   ActivityIndicator,
@@ -31,7 +31,7 @@ type Paso = "aula" | "alumno" | "contrasena";
 const MAX_IMAGENES = 4;
 
 export default function LoginAlumno({ volver, dentro }: { volver: () => void; dentro: (p: Perfil) => void }) {
-  const { width } = useWindowDimensions();
+  const { width, height } = useWindowDimensions();
   const compacta = width < 700;
 
   const [paso, setPaso] = useState<Paso>("aula");
@@ -151,6 +151,8 @@ export default function LoginAlumno({ volver, dentro }: { volver: () => void; de
   let titulo: string;
   let voz: string;
   let contenido;
+  // Lo que sale debajo del panel en los pasos sin scroll: lo que ha pulsado, el error y los botones
+  let abajo: ReactNode = null;
 
   if (paso === "aula") {
     titulo = "¿Cuál es tu clase?";
@@ -206,20 +208,28 @@ export default function LoginAlumno({ volver, dentro }: { volver: () => void; de
   } else if (alumno?.tipo_contrasena === "imagenes") {
     titulo = `Hola, ${alumno.nombre}`;
     voz = `Hola, ${alumno.nombre}. Pulsa tus imágenes en orden y luego pulsa Entrar.`;
-    const lado = compacta ? Math.min(104, (width - 40 - 24) / 3) : 150;
+    // El panel puede tener 4, 6 o 9 imágenes. El tamaño se calcula para que todo quepa en la pantalla
+    // sin scroll: arriba el título, en medio las imágenes y abajo lo que pulsa, el error y los botones.
+    const n = panel?.length ?? 9;
+    const columnas = n <= 4 ? 2 : 3;
+    const filas = Math.ceil(n / columnas);
+    const separacion = 12;
+    const reservado = 400 + (fallo ? 110 : 0);
+    const lado = Math.max(
+      72,
+      Math.min(
+        150,
+        (width - (compacta ? 40 : 96) - separacion * (columnas - 1)) / columnas,
+        (height - reservado - separacion * (filas - 1)) / filas
+      )
+    );
     contenido =
       panel === null ? (
         <Cargando />
       ) : (
-        <View style={{ alignItems: "center", gap: 20 }}>
+        <View style={{ alignItems: "center", gap: 12 }}>
           <Text style={estilos.ayuda}>Pulsa tus imágenes en orden.</Text>
-          {/* Huecos de la contraseña: se rellenan con un punto al pulsar (no se enseña qué imagen) */}
-          <View style={{ flexDirection: "row", gap: 14 }} accessibilityLabel={`Has pulsado ${secuencia.length} imágenes`}>
-            {Array.from({ length: MAX_IMAGENES }, (_, i) => (
-              <View key={i} style={[estilos.hueco, i < secuencia.length && estilos.huecoLleno]} />
-            ))}
-          </View>
-          <View style={{ width: lado * 3 + 24, flexDirection: "row", flexWrap: "wrap", gap: 12 }}>
+          <View style={{ width: lado * columnas + separacion * (columnas - 1), flexDirection: "row", flexWrap: "wrap", gap: separacion }}>
             {panel.map((img) => {
               const pulsada = secuencia.includes(img.imagen_id);
               return (
@@ -240,20 +250,31 @@ export default function LoginAlumno({ volver, dentro }: { volver: () => void; de
               );
             })}
           </View>
-          <View style={{ flexDirection: "row", gap: 16, flexWrap: "wrap", justifyContent: "center" }}>
-            <Pressable
-              onPress={() => setSecuencia(secuencia.slice(0, -1))}
-              disabled={secuencia.length === 0 || entrando}
-              accessibilityRole="button"
-              accessibilityLabel="Borrar la última"
-              style={({ pressed }) => [estilos.botonSecundario, secuencia.length === 0 && { opacity: 0.4 }, pressed && { backgroundColor: colores.seleccionado }]}
-            >
-              <Text style={estilos.textoSecundario}>Borrar</Text>
-            </Pressable>
-            <BotonEntrar activo={secuencia.length >= 3} entrando={entrando} onPress={entrar} />
-          </View>
         </View>
       );
+    abajo = (
+      <>
+        {/* Huecos de la contraseña: se rellenan con un punto al pulsar (no se enseña qué imagen) */}
+        <View style={{ flexDirection: "row", gap: 14 }} accessibilityLabel={`Has pulsado ${secuencia.length} imágenes`}>
+          {Array.from({ length: MAX_IMAGENES }, (_, i) => (
+            <View key={i} style={[estilos.hueco, i < secuencia.length && estilos.huecoLleno]} />
+          ))}
+        </View>
+        {fallo ? <Aviso titulo={fallo.titulo} detalle={fallo.detalle} /> : null}
+        <View style={{ flexDirection: "row", gap: 16, flexWrap: "wrap", justifyContent: "center" }}>
+          <Pressable
+            onPress={() => setSecuencia(secuencia.slice(0, -1))}
+            disabled={secuencia.length === 0 || entrando}
+            accessibilityRole="button"
+            accessibilityLabel="Borrar la última"
+            style={({ pressed }) => [estilos.botonSecundario, secuencia.length === 0 && { opacity: 0.4 }, pressed && { backgroundColor: colores.seleccionado }]}
+          >
+            <Text style={estilos.textoSecundario}>Borrar</Text>
+          </Pressable>
+          <BotonEntrar activo={secuencia.length >= 3} entrando={entrando} onPress={entrar} />
+        </View>
+      </>
+    );
   } else {
     titulo = `Hola, ${alumno?.nombre ?? ""}`;
     voz = `${titulo}. Escribe tu contraseña y pulsa Entrar.`;
@@ -272,24 +293,40 @@ export default function LoginAlumno({ volver, dentro }: { volver: () => void; de
         <BotonEntrar activo={texto.length > 0} entrando={entrando} onPress={entrar} />
       </View>
     );
+    abajo = fallo ? <Aviso titulo={fallo.titulo} detalle={fallo.detalle} /> : null;
   }
 
   const subtitulo = paso === "alumno" && aula ? aula.nombre : null;
+  const sinScroll = paso !== "aula" && paso !== "alumno";
 
   return (
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: colores.fondo }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
       <View style={[estilos.pantalla, { paddingHorizontal: compacta ? 20 : 48 }]}>
         <Cabecera textoVoz={voz} volver={atras} conMarca={!compacta} />
-        <ScrollView contentContainerStyle={{ paddingBottom: 32, gap: 24 }} keyboardShouldPersistTaps="handled">
-          <View style={{ alignItems: "center", marginTop: 16, gap: 4 }}>
-            <Text style={[estilos.titulo, compacta && { fontSize: 32 }]} accessibilityRole="header">
-              {titulo}
-            </Text>
-            {subtitulo ? <Text style={estilos.ayuda}>{subtitulo}</Text> : null}
+        {sinScroll ? (
+          // Contraseña del alumno: sin scroll. Lo que pulsa y el error salen abajo, que es donde se lee después
+          <View style={{ flex: 1, paddingBottom: 20, gap: 12 }}>
+            <View style={{ alignItems: "center", marginTop: 8, gap: 4 }}>
+              <Text style={[estilos.titulo, compacta && { fontSize: 32 }]} accessibilityRole="header">
+                {titulo}
+              </Text>
+            </View>
+            <View style={{ flex: 1, alignItems: "center", justifyContent: "center" }}>{contenido}</View>
+            <View style={{ alignItems: "center", gap: 14 }}>{abajo}</View>
           </View>
-          {fallo ? <Aviso titulo={fallo.titulo} detalle={fallo.detalle} /> : null}
-          {contenido}
-        </ScrollView>
+        ) : (
+          // Elegir clase y alumno: la lista puede ser larga, así que aquí sí puede haber scroll
+          <ScrollView contentContainerStyle={{ paddingBottom: 32, gap: 24 }} keyboardShouldPersistTaps="handled">
+            <View style={{ alignItems: "center", marginTop: 16, gap: 4 }}>
+              <Text style={[estilos.titulo, compacta && { fontSize: 32 }]} accessibilityRole="header">
+                {titulo}
+              </Text>
+              {subtitulo ? <Text style={estilos.ayuda}>{subtitulo}</Text> : null}
+            </View>
+            {fallo ? <Aviso titulo={fallo.titulo} detalle={fallo.detalle} /> : null}
+            {contenido}
+          </ScrollView>
+        )}
       </View>
     </KeyboardAvoidingView>
   );

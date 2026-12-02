@@ -20,6 +20,7 @@ export default function MisAlumnos({
   ancha,
   crear,
   asignar,
+  verPerfil,
 }: {
   perfil: Perfil;
   alumnos: MiAlumno[] | null;
@@ -30,6 +31,7 @@ export default function MisAlumnos({
   ancha: boolean;
   crear: () => void;
   asignar: (alumnos?: string[]) => void;
+  verPerfil: (alumnoId: string) => void;
 }) {
   const [aulaId, setAulaId] = useState<number | null>(aulas[0]?.id ?? null);
   const [tareas, setTareas] = useState<TareaDelDia[] | null>(null);
@@ -125,6 +127,12 @@ export default function MisAlumnos({
                         Siguiente: {siguiente.horaInicio} · {siguiente.nombre}
                       </Text>
                     ) : null}
+                    <BotonPrincipal
+                      pequeno
+                      texto="Ver perfil y agenda"
+                      etiqueta={`Ver el perfil y la agenda de ${a.nombre}`}
+                      onPress={() => verPerfil(a.id)}
+                    />
                     <BotonSecundario pequeno texto={`Asignar tarea a ${a.nombre}`} onPress={() => asignar([a.id])} />
                   </View>
                 );

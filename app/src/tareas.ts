@@ -357,10 +357,13 @@ export async function editarAsignacion(id: number, h: Horario) {
   if (!data?.length) throw new Error("No se puede cambiar esta tarea");
 }
 
-// Quita la tarea de la agenda de un alumno. Si el alumno ya la hizo algún día (hay registros en
-// realizacion, que no deja borrarla), se termina ayer: desaparece desde hoy y se guarda lo hecho.
+// Quita la tarea de la agenda de un alumno. Si tiene registros en realizacion (que no dejan borrarla):
+// - Si empezó antes de hoy, se termina ayer: desaparece desde hoy y se guarda lo hecho.
+// - Si empieza hoy y nunca se ha completado, se borran sus marcas de «empezada» y luego la tarea.
+// - Si empieza hoy y ya se ha completado, no se quita hasta mañana para no perder lo hecho.
 export async function quitarAsignacion(id: number) {
-  const { data, error } = await supabase.from("asignacion").delete().eq("id", id).select("id");
+  const borrar = () => supabase.from("asignacion").delete().eq("id", id).select("id");
+  const { data, error } = await borrar();
   if (!error) {
     if (!data?.length) throw new Error("No se puede quitar esta tarea");
     return;
@@ -369,9 +372,41 @@ export async function quitarAsignacion(id: number) {
   const ayer = sumarDias(fechaISO(new Date()), -1);
   const { data: fila, error: errLeer } = await supabase.from("asignacion").select("fecha_inicio").eq("id", id).single();
   if (errLeer) throw errLeer;
-  if (fila.fecha_inicio > ayer) throw new Error("Ya la ha hecho hoy: no se puede quitar hasta mañana");
-  const { error: errFin } = await supabase.from("asignacion").update({ fecha_fin: ayer }).eq("id", id);
-  if (errFin) throw errFin;
+  if (fila.fecha_inicio <= ayer) {
+    const { error: errFin } = await supabase.from("asignacion").update({ fecha_fin: ayer }).eq("id", id);
+    if (errFin) throw errFin;
+    return;
+  }
+  const { data: hechas, error: errHechas } = await supabase
+    .from("realizacion")
+    .select("id")
+    .eq("asignacion_id", id)
+    .eq("estado", "completada")
+    .limit(1);
+  if (errHechas) throw errHechas;
+  if (hechas?.length) throw new Error("Ya la ha hecho hoy: no se puede quitar hasta mañana");
+  const { error: errMarcas } = await supabase.from("realizacion").delete().eq("asignacion_id", id).neq("estado", "completada");
+  if (errMarcas) throw errMarcas;
+  const { data: borrada, error: errBorrar } = await borrar();
+  if (errBorrar) throw errBorrar;
+  if (!borrada?.length) throw new Error("No se puede quitar esta tarea");
+}
+
+// El tutor o la familia apuntan por el alumno que una tarea de hoy está empezada o terminada.
+// Se guarda quién lo ha apuntado (corregida_por) y cuándo, igual que cuando se corrige una realización.
+// La RLS de realizacion solo deja hacerlo con los alumnos de sus aulas o sus hijos.
+export async function apuntarComoAdulto(asignacionId: number, estado: "en_curso" | "hecha", adultoId: string) {
+  const ahora = new Date().toISOString();
+  const fila = {
+    asignacion_id: asignacionId,
+    fecha: fechaISO(new Date()),
+    estado: estado === "hecha" ? "completada" : "en_curso",
+    completada_en: estado === "hecha" ? ahora : null,
+    corregida_por: adultoId,
+    corregida_en: ahora,
+  };
+  const { error } = await supabase.from("realizacion").upsert(fila, { onConflict: "asignacion_id,fecha" });
+  if (error) throw error;
 }
 
 // =============================================================================== Tareas del día

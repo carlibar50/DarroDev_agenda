@@ -1,7 +1,6 @@
 import { StatusBar } from "expo-status-bar";
 import { useEffect, useState } from "react";
 import { BackHandler, View } from "react-native";
-import Bienvenida from "./src/pantallas/Bienvenida";
 import AgendaAlumno from "./src/pantallas/AgendaAlumno";
 import PanelAdmin from "./src/pantallas/PanelAdmin";
 import PanelAdulto from "./src/pantallas/PanelAdulto";
@@ -11,17 +10,16 @@ import QuienEres from "./src/pantallas/QuienEres";
 import { Perfil } from "./src/supabase";
 import { colores } from "./src/tema";
 
-type Pantalla = "bienvenida" | "quienEres" | "loginAdulto" | "loginAlumno" | "dentro";
+type Pantalla = "quienEres" | "loginAdulto" | "loginAlumno" | "dentro";
 
 // A dónde lleva el botón atrás de Android en cada pantalla (si no está, se comporta como siempre)
 const ANTERIOR: Partial<Record<Pantalla, Pantalla>> = {
-  quienEres: "bienvenida",
   loginAdulto: "quienEres",
   // loginAlumno lleva su propio botón atrás porque vuelve paso a paso
 };
 
 export default function App() {
-  const [pantalla, setPantalla] = useState<Pantalla>("bienvenida");
+  const [pantalla, setPantalla] = useState<Pantalla>("quienEres");
   const [perfil, setPerfil] = useState<Perfil | null>(null);
 
   useEffect(() => {
@@ -36,7 +34,7 @@ export default function App() {
 
   function salir() {
     setPerfil(null);
-    setPantalla("bienvenida");
+    setPantalla("quienEres");
   }
 
   let contenido;
@@ -65,10 +63,8 @@ export default function App() {
         }}
       />
     );
-  } else if (pantalla === "quienEres") {
-    contenido = <QuienEres alumno={() => setPantalla("loginAlumno")} adulto={() => setPantalla("loginAdulto")} />;
   } else {
-    contenido = <Bienvenida entrar={() => setPantalla("quienEres")} />;
+    contenido = <QuienEres alumno={() => setPantalla("loginAlumno")} adulto={() => setPantalla("loginAdulto")} />;
   }
 
   return (

@@ -5,7 +5,7 @@
 // Los adultos no tienen agenda propia: la agenda es solo para los alumnos.
 import { useCallback, useEffect, useState } from "react";
 import { ActivityIndicator, BackHandler, Pressable, StyleSheet, Text, View, useWindowDimensions } from "react-native";
-import MenuLateral, { BarraSuperior } from "../componentes/MenuLateral";
+import MenuLateral, { BarraSuperior, OpcionMenu } from "../componentes/MenuLateral";
 import { Perfil, supabase } from "../supabase";
 import { MiAlumno, MiAula, cargarMisAlumnos, cargarMisAulas } from "../tareas";
 import { colores } from "../tema";
@@ -15,10 +15,12 @@ import BancoTareas from "./BancoTareas";
 import CrearTarea from "./CrearTarea";
 import InicioFamiliar from "./InicioFamiliar";
 import MisAlumnos from "./MisAlumnos";
+import PerfilAlumno from "./PerfilAlumno";
 
 type Vista =
   | { tipo: "inicio" }
   | { tipo: "banco" }
+  | { tipo: "perfil"; alumnoId: string }
   | { tipo: "crear"; tareaId?: number; vuelta: "inicio" | "banco" }
   | { tipo: "asignar"; tareaId?: number; alumnos?: string[]; asignacionId?: number; vuelta: "inicio" | "banco" };
 
@@ -127,6 +129,22 @@ export default function PanelAdulto({ perfil, salir }: { perfil: Perfil; salir: 
         asignada={(mensaje) => ir({ tipo: "inicio" }, mensaje)}
       />
     );
+  } else if (vista.tipo === "perfil" && alumnos === null) {
+    contenido = <ActivityIndicator size="large" color={colores.primario} style={{ marginTop: 64 }} />;
+  } else if (vista.tipo === "perfil" && alumnos?.some((a) => a.id === vista.alumnoId)) {
+    const alumno = alumnos.find((a) => a.id === vista.alumnoId)!;
+    contenido = (
+      <PerfilAlumno
+        key={n}
+        perfil={perfil}
+        alumno={alumno}
+        aula={aulas.find((a) => a.id === alumno.aula_id)}
+        ancha={ancha}
+        volver={volver}
+        asignar={(ids) => asignar({ alumnos: ids })}
+        cambiarHorario={(asignacionId) => ir({ tipo: "asignar", asignacionId, vuelta: "inicio" })}
+      />
+    );
   } else if (esTutor) {
     contenido = (
       <MisAlumnos
@@ -139,6 +157,7 @@ export default function PanelAdulto({ perfil, salir }: { perfil: Perfil; salir: 
         ancha={ancha}
         crear={crear}
         asignar={(ids) => asignar({ alumnos: ids })}
+        verPerfil={(id) => ir({ tipo: "perfil", alumnoId: id })}
       />
     );
   } else {
@@ -166,11 +185,11 @@ export default function PanelAdulto({ perfil, salir }: { perfil: Perfil; salir: 
       : "Familiar";
 
   // Los formularios ocupan toda la pantalla en el móvil; en pantallas anchas se queda el menú
-  const opciones = [
-    { texto: esTutor ? "Mis alumnos" : "Inicio", activa: vista.tipo === "inicio", onPress: () => ir({ tipo: "inicio" }) },
-    { texto: "Banco de tareas", activa: vista.tipo === "banco" || (vista.tipo === "crear" && vista.tareaId !== undefined), onPress: () => ir({ tipo: "banco" }) },
-    { texto: "Crear tarea", activa: vista.tipo === "crear" && vista.tareaId === undefined, onPress: crear },
-    { texto: "Asignar tarea", activa: vista.tipo === "asignar", onPress: () => asignar() },
+  const opciones: OpcionMenu[] = [
+    { texto: esTutor ? "Mis alumnos" : "Inicio", pictograma: esTutor ? "alumno" : "inicio", activa: vista.tipo === "inicio" || vista.tipo === "perfil", onPress: () => ir({ tipo: "inicio" }) },
+    { texto: "Banco de tareas", pictograma: "banco", activa: vista.tipo === "banco" || (vista.tipo === "crear" && vista.tareaId !== undefined), onPress: () => ir({ tipo: "banco" }) },
+    { texto: "Crear tarea", pictograma: "crearTarea", activa: vista.tipo === "crear" && vista.tareaId === undefined, onPress: crear },
+    { texto: "Asignar tarea", pictograma: "calendario", activa: vista.tipo === "asignar", onPress: () => asignar() },
   ];
 
   return (
