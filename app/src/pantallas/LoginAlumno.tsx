@@ -24,6 +24,7 @@ import Avatar from "../componentes/Avatar";
 import Aviso from "../componentes/Aviso";
 import Cabecera from "../componentes/Cabecera";
 import Campo from "../componentes/Campo";
+import Pictograma from "../componentes/Pictograma";
 import { AlumnoLogin, ImagenPanel, Perfil } from "../supabase";
 import { colores } from "../tema";
 
@@ -261,7 +262,7 @@ export default function LoginAlumno({ volver, dentro }: { volver: () => void; de
           ))}
         </View>
         {fallo ? <Aviso titulo={fallo.titulo} detalle={fallo.detalle} /> : null}
-        <View style={{ flexDirection: "row", gap: 16, flexWrap: "wrap", justifyContent: "center" }}>
+        <View style={{ flexDirection: "row", gap: 16, flexWrap: "wrap", justifyContent: "space-between", width: "100%" }}>
           <Pressable
             onPress={() => setSecuencia(secuencia.slice(0, -1))}
             disabled={secuencia.length === 0 || entrando}
@@ -269,6 +270,7 @@ export default function LoginAlumno({ volver, dentro }: { volver: () => void; de
             accessibilityLabel="Borrar la última"
             style={({ pressed }) => [estilos.botonSecundario, secuencia.length === 0 && { opacity: 0.4 }, pressed && { backgroundColor: colores.seleccionado }]}
           >
+            <Pictograma nombre="borrar" tamano={36} />
             <Text style={estilos.textoSecundario}>Borrar</Text>
           </Pressable>
           <BotonEntrar activo={secuencia.length >= 3} entrando={entrando} onPress={entrar} />
@@ -346,7 +348,7 @@ function BotonEntrar({ activo, entrando, onPress }: { activo: boolean; entrando:
       accessibilityState={{ disabled: !activo || entrando, busy: entrando }}
       style={({ pressed }) => [estilos.botonEntrar, (!activo || entrando) && { opacity: 0.5 }, pressed && { opacity: 0.8 }]}
     >
-      {entrando ? <ActivityIndicator color={colores.primarioTexto} /> : null}
+      {entrando ? <ActivityIndicator color={colores.primarioTexto} /> : <Pictograma nombre="correcto" tamano={36} />}
       <Text style={estilos.textoEntrar}>{entrando ? "Entrando..." : "Entrar"}</Text>
     </Pressable>
   );
@@ -379,6 +381,8 @@ const estilos = StyleSheet.create({
     backgroundColor: colores.tarjeta,
   },
   botonSecundario: {
+    flexDirection: "row",
+    gap: 12,
     minHeight: 72,
     minWidth: 160,
     paddingHorizontal: 28,
