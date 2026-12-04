@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { BackHandler, View } from "react-native";
 import Bienvenida from "./src/pantallas/Bienvenida";
 import Dentro from "./src/pantallas/Dentro";
+import PanelFamiliar from "./src/pantallas/PanelFamiliar";
 import LoginAdulto from "./src/pantallas/LoginAdulto";
 import QuienEres from "./src/pantallas/QuienEres";
 import { Perfil } from "./src/supabase";
@@ -30,17 +31,16 @@ export default function App() {
     return () => sub.remove();
   }, [pantalla]);
 
+  function salir() {
+    setPerfil(null);
+    setPantalla("bienvenida");
+  }
+
   let contenido;
   if (pantalla === "dentro" && perfil) {
-    contenido = (
-      <Dentro
-        perfil={perfil}
-        salir={() => {
-          setPerfil(null);
-          setPantalla("bienvenida");
-        }}
-      />
-    );
+    // De momento solo el familiar tiene su pantalla; los demás roles ven la provisional
+    contenido =
+      perfil.rol === "familiar" ? <PanelFamiliar perfil={perfil} salir={salir} /> : <Dentro perfil={perfil} salir={salir} />;
   } else if (pantalla === "loginAdulto") {
     contenido = (
       <LoginAdulto
