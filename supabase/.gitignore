@@ -1,0 +1,6 @@
+# Supabase local
+.branches
+.temp
+.env
+.env.*
+!.env.example

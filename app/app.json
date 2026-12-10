@@ -1,0 +1,34 @@
+{
+  "expo": {
+    "name": "Agenda PTVAL",
+    "slug": "agenda-ptval",
+    "version": "1.0.0",
+    "orientation": "default",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "supportsTablet": true
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#E6F4FE",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "La aplicación usa tus fotos para poner la foto de cada alumno y las imágenes de su contraseña.",
+          "cameraPermission": "La aplicación usa la cámara para hacer la foto de cada alumno y las imágenes de su contraseña."
+        }
+      ]
+    ]
+  }
+}
