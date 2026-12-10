@@ -4,6 +4,8 @@
  * que la app usa con verifyOtp para tener la sesion.
  * Se comprueba aqui y no en la app para poder contar los fallos: con MAX_FALLOS seguidos
  * se bloquea BLOQUEO_MIN minutos. Los intentos se guardan en intento_login.
+ * Si la contraseña de imágenes está mal, devuelve también { aciertos: [true, false, ...] }: qué
+ * posiciones estaban bien, para que la app las pinte en verde y rojo.
  */
 import { createClient } from "npm:@supabase/supabase-js@2";
 
@@ -75,7 +77,25 @@ Deno.serve(async (req) => {
   }
 
   await admin.from("intento_login").insert({ alumno_id, correcto });
-  if (!correcto) return responder({ error: "incorrecta" }, 401);
+
+  // Secuencia guardada (las contraseñas antiguas no la tienen hasta que el alumno entra bien)
+  let guardada: number[] | null = null;
+  if (Array.isArray(secuencia)) {
+    const { data } = await admin.from("contrasena_alumno").select("secuencia").eq("alumno_id", alumno_id).maybeSingle();
+    guardada = (data?.secuencia as number[] | null) ?? null;
+  }
+
+  if (!correcto) {
+    // Qué posiciones estaban bien. Solo si se sabe la secuencia; si no, la app lo pinta todo en rojo
+    const aciertos =
+      guardada && Array.isArray(secuencia) ? secuencia.map((id, i) => Number(guardada![i]) === Number(id)) : undefined;
+    return responder({ error: "incorrecta", aciertos }, 401);
+  }
+
+  // Si ha entrado bien y no estaba guardada, se guarda ahora para las ayudas de la próxima vez
+  if (Array.isArray(secuencia) && !guardada) {
+    await admin.from("contrasena_alumno").update({ secuencia }).eq("alumno_id", alumno_id);
+  }
 
   // Esta bien, generamos un magic link y le devolvemos el token a la app
   const { data: enlace, error: errEnlace } = await admin.auth.admin.generateLink({ type: "magiclink", email });

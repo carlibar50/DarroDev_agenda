@@ -1,6 +1,6 @@
 // Login de tutor, familia y administración con correo y contraseña. El rol se saca de su fila en "usuario"
 import { isAuthApiError } from "@supabase/supabase-js";
-import { ReactNode, Ref, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import {
   AccessibilityInfo,
   KeyboardAvoidingView,
@@ -9,21 +9,17 @@ import {
   ScrollView,
   StyleSheet,
   Text,
-  TextInput,
   TextInputInstance,
-  TextInputProps,
-  TextStyle,
   View,
   useWindowDimensions,
 } from "react-native";
+import Aviso from "../componentes/Aviso";
 import Cabecera from "../componentes/Cabecera";
+import Campo from "../componentes/Campo";
 import Pictograma from "../componentes/Pictograma";
+import { NombrePictograma } from "../pictogramas";
 import { Perfil, supabase } from "../supabase";
 import { colores } from "../tema";
-
-// En web el navegador pinta su propio contorno al enfocar un campo. Se quita porque el foco ya se ve
-// en el borde morado
-const sinContornoWeb = Platform.OS === "web" ? ({ outlineStyle: "none" } as unknown as TextStyle) : null;
 
 // Mensaje de error y qué campos se marcan en rojo
 type Fallo = { titulo: string; detalle: string; correo: boolean; clave: boolean };
@@ -119,7 +115,7 @@ export default function LoginAdulto({ volver, dentro }: { volver: () => void; de
         >
           <View style={dosColumnas && { flex: 1, maxWidth: 520 }}>
             <View style={[estilos.circulo, { width: circulo, height: circulo, borderRadius: circulo / 2 }]}>
-              <Pictograma tamano={circulo * 0.55} />
+              <Pictograma nombre="adulto" tamano={circulo * 0.6} />
             </View>
             <Text style={[estilos.titulo, !dosColumnas && { fontSize: 32 }]} accessibilityRole="header">
               Entrar como adulto
@@ -128,16 +124,17 @@ export default function LoginAdulto({ volver, dentro }: { volver: () => void; de
               Para tutores, familias y administración. Al entrar, la aplicación te lleva a tu pantalla según tu rol.
             </Text>
             <View style={estilos.chips}>
-              <Chip texto="Tutor" color={colores.adulto} />
-              <Chip texto="Familia" color={colores.familia} />
-              <Chip texto="Administración" color={colores.administracion} />
+              <Chip texto="Tutor" pictograma="adulto" color={colores.adulto} />
+              <Chip texto="Familia" pictograma="familia" color={colores.familia} />
+              <Chip texto="Administración" pictograma="administracion" color={colores.administracion} />
             </View>
           </View>
 
           <View style={[estilos.tarjeta, dosColumnas ? { flex: 1, maxWidth: 560 } : { padding: 20 }]}>
-            {fallo ? <AvisoError titulo={fallo.titulo} detalle={fallo.detalle} /> : null}
+            {fallo ? <Aviso titulo={fallo.titulo} detalle={fallo.detalle} /> : null}
             <Campo
               etiqueta="Correo electrónico"
+              pictograma="correo"
               conError={!!fallo?.correo}
               value={correo}
               onChangeText={(t) => {
@@ -155,6 +152,7 @@ export default function LoginAdulto({ volver, dentro }: { volver: () => void; de
             <Campo
               ref={campoClave}
               etiqueta="Contraseña"
+              pictograma="contrasena"
               conError={!!fallo?.clave}
               value={clave}
               onChangeText={(t) => {
@@ -176,7 +174,7 @@ export default function LoginAdulto({ volver, dentro }: { volver: () => void; de
                   hitSlop={8}
                   style={estilos.botonVer}
                 >
-                  <Pictograma tamano={24} />
+                  <Pictograma nombre="ver" tamano={24} />
                   <Text style={estilos.textoVer}>{verClave ? "Ocultar" : "Ver"}</Text>
                 </Pressable>
               }
@@ -189,11 +187,11 @@ export default function LoginAdulto({ volver, dentro }: { volver: () => void; de
               accessibilityState={{ disabled: cargando, busy: cargando }}
               style={({ pressed }) => [estilos.botonEntrar, (pressed || cargando) && { opacity: 0.8 }]}
             >
-              <Pictograma tamano={28} />
+              <Pictograma nombre="guardar" tamano={32} />
               <Text style={estilos.textoEntrar}>{cargando ? "Entrando..." : "Entrar"}</Text>
             </Pressable>
             <View style={estilos.ayuda}>
-              <Pictograma tamano={20} />
+              <Pictograma nombre="ayuda" tamano={20} />
               <Text style={estilos.textoAyuda}>
                 ¿Has olvidado tu contraseña? Pide una nueva al{" "}
                 <Text style={{ fontWeight: "700", color: colores.texto }}>administrador del centro</Text>.
@@ -206,62 +204,13 @@ export default function LoginAdulto({ volver, dentro }: { volver: () => void; de
   );
 }
 
-function Chip({ texto, color }: { texto: string; color: string }) {
+function Chip({ texto, pictograma, color }: { texto: string; pictograma: NombrePictograma; color: string }) {
   return (
     <View style={estilos.chip}>
       <View style={[estilos.circuloChip, { backgroundColor: color }]}>
-        <Pictograma tamano={20} />
+        <Pictograma nombre={pictograma} tamano={20} />
       </View>
       <Text style={estilos.textoChip}>{texto}</Text>
-    </View>
-  );
-}
-
-function AvisoError({ titulo, detalle }: { titulo: string; detalle: string }) {
-  return (
-    <View style={estilos.aviso} accessibilityRole="alert" accessibilityLiveRegion="assertive">
-      <Pictograma tamano={28} />
-      <View style={{ flex: 1, gap: 4 }}>
-        <Text style={estilos.tituloAviso}>{titulo}</Text>
-        <Text style={estilos.detalleAviso}>{detalle}</Text>
-      </View>
-    </View>
-  );
-}
-
-// Campo de texto con etiqueta encima, hueco para pictograma a la izquierda y borde morado al escribir o rojo si hay error
-function Campo({
-  etiqueta,
-  conError,
-  accesorio,
-  ref,
-  onFocus,
-  onBlur,
-  ...props
-}: TextInputProps & { etiqueta: string; conError: boolean; accesorio?: ReactNode; ref?: Ref<TextInputInstance> }) {
-  const [enfocado, setEnfocado] = useState(false);
-  const borde = conError ? colores.error : enfocado ? colores.primario : colores.bordeCampo;
-  return (
-    <View style={{ gap: 8 }}>
-      <Text style={estilos.etiqueta}>{etiqueta}</Text>
-      <View style={[estilos.campo, { borderColor: borde }]}>
-        <Pictograma tamano={24} />
-        <TextInput
-          ref={ref}
-          style={[estilos.entrada, sinContornoWeb]}
-          accessibilityLabel={etiqueta}
-          onFocus={(e) => {
-            setEnfocado(true);
-            onFocus?.(e);
-          }}
-          onBlur={(e) => {
-            setEnfocado(false);
-            onBlur?.(e);
-          }}
-          {...props}
-        />
-        {accesorio}
-      </View>
     </View>
   );
 }
@@ -296,29 +245,6 @@ const estilos = StyleSheet.create({
     borderColor: colores.borde,
     backgroundColor: colores.tarjeta,
   },
-  aviso: {
-    flexDirection: "row",
-    gap: 12,
-    padding: 18,
-    borderRadius: 16,
-    borderWidth: 2,
-    borderColor: colores.error,
-    backgroundColor: colores.errorFondo,
-  },
-  tituloAviso: { fontSize: 19, fontWeight: "700", color: colores.error },
-  detalleAviso: { fontSize: 16, color: colores.texto },
-  etiqueta: { fontSize: 18, fontWeight: "700", color: colores.texto },
-  campo: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 14,
-    minHeight: 60,
-    paddingHorizontal: 18,
-    borderRadius: 16,
-    borderWidth: 2,
-    backgroundColor: colores.tarjeta,
-  },
-  entrada: { flex: 1, fontSize: 20, color: colores.texto, paddingVertical: 12 },
   botonVer: { flexDirection: "row", alignItems: "center", gap: 6, minHeight: 48 },
   textoVer: { fontSize: 18, fontWeight: "700", color: colores.primario },
   botonEntrar: {

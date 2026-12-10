@@ -1,10 +1,10 @@
-// Pantalla PROVISIONAL después de entrar, hasta que existan las pantallas de cada rol
+// Pantalla PROVISIONAL del alumno después de entrar, hasta que exista su agenda
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import Cabecera from "../componentes/Cabecera";
 import { Perfil, Rol, supabase } from "../supabase";
 import { colores } from "../tema";
 
-const NOMBRE_ROL: Record<Rol, string> = { admin: "Administración", tutor: "Tutor", familiar: "Familia", alumno: "Alumno" };
+const NOMBRE_ROL: Record<Rol, string> = { admin: "Administración", tutor: "Tutor", familiar: "Familia", alumno: "Estudiante" };
 
 export default function Dentro({ perfil, salir }: { perfil: Perfil; salir: () => void }) {
   async function cerrarSesion() {

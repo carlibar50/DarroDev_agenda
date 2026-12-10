@@ -32,7 +32,13 @@ export type Perfil = {
 };
 
 export type Aula = { id: number; nombre: string; curso: string };
-export type AlumnoLogin = { id: string; nombre: string; foto_url: string | null; tipo_contrasena: "texto" | "imagenes" };
+export type Alumno = { id: string; nombre: string; apellidos: string; foto_url: string | null };
+export type AlumnoLogin = {
+  id: string;
+  nombre: string;
+  foto_url: string | null;
+  tipo_contrasena: "imagenes" | "texto";
+};
 export type ImagenPanel = { posicion: number; imagen_id: number; nombre: string; imagen_url: string };
 
 export async function cargarPerfil(): Promise<Perfil | null> {
@@ -47,12 +53,16 @@ export async function cargarPerfil(): Promise<Perfil | null> {
 }
 
 // Llama a una edge function y si falla devuelve el mensaje de error que manda la funcion
-export async function llamarFuncion<T>(nombre: string, cuerpo: Record<string, unknown>): Promise<{ data?: T; error?: string }> {
+// Si la función responde con error, "detalle" trae el resto de lo que ha contestado
+export async function llamarFuncion<T>(
+  nombre: string,
+  cuerpo: Record<string, unknown>
+): Promise<{ data?: T; error?: string; detalle?: Record<string, unknown> }> {
   const { data, error } = await supabase.functions.invoke(nombre, { body: cuerpo });
   if (!error) return { data: data as T };
   try {
     const detalle = await (error as { context?: Response }).context?.json();
-    return { error: detalle?.error ?? error.message };
+    return { error: detalle?.error ?? error.message, detalle };
   } catch {
     return { error: error.message };
   }
