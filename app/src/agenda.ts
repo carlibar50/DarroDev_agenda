@@ -1,7 +1,19 @@
 // Todo lo del alumno: entrar (login con imágenes o texto), su día y sus ajustes.
 import { diaSemana, fechaISO } from "./fechas";
 import { AlumnoLogin, ImagenPanel, Perfil, cargarPerfil, llamarFuncion, supabase } from "./supabase";
-import { Explicacion, Repeticion, TareaDelDia, tareasDelDia, tocaEseDia } from "./tareas";
+import {
+  Choque,
+  Explicacion,
+  Horario,
+  Repeticion,
+  TareaDelDia,
+  asignarTarea,
+  buscarChoques,
+  crearTarea,
+  tareasDelDia,
+  tocaEseDia,
+} from "./tareas";
+import { normalizar } from "./texto";
 
 // =============================================================================== Login
 
@@ -197,6 +209,86 @@ export async function apuntar(asignacionId: number, cambios: { estado?: Estado; 
   if (cambios.pasoActual !== undefined) fila.etapa_actual = cambios.pasoActual;
   const { error } = await supabase.from("realizacion").upsert(fila, { onConflict: "asignacion_id,fecha" });
   if (error) throw error;
+}
+
+// =============================================================================== Tareas que se pone el alumno
+// El alumno se pone tareas en su propia agenda (migraciones 20261215120000_alumno_crea_tareas y
+// 20261215130000_banco_alumno). Cada vez es para un solo día. La base de datos les pone tipo
+// 'personal' (de casa) y las guarda en su banco para que pueda repetirlas (HU26).
+
+export type CuandoAlumno = {
+  fecha: string; // "AAAA-MM-DD"
+  horaInicio: string; // "17:30"
+  horaFin: string;
+};
+
+export type NuevaTareaAlumno = CuandoAlumno & {
+  nombre: string;
+  imagenUrl: string | null; // pictograma de ARASAAC
+};
+
+export type TareaGuardada = { id: number; nombre: string; imagenUrl: string | null };
+
+const comoHorario = (c: CuandoAlumno): Horario => ({
+  horaInicio: c.horaInicio,
+  horaFin: c.horaFin,
+  fechaInicio: c.fecha,
+  fechaFin: null,
+  diasSemana: null,
+});
+
+// Su banco (HU26): las tareas que se ha puesto él y que no se han eliminado, por orden alfabético
+export async function cargarBancoAlumno(alumnoId: string): Promise<TareaGuardada[]> {
+  const { data, error } = await supabase
+    .from("tarea")
+    .select("id, nombre, imagen_url")
+    .eq("creador_id", alumnoId)
+    .eq("en_banco", true)
+    .is("eliminada_en", null)
+    .order("nombre");
+  if (error) throw error;
+  return (data as { id: number; nombre: string; imagen_url: string | null }[]).map((t) => ({
+    id: t.id,
+    nombre: t.nombre,
+    imagenUrl: t.imagen_url,
+  }));
+}
+
+// Repetir una tarea del banco (HU26): se pone otra vez en su agenda con una asignación nueva.
+// La tarea no se cambia ni se borra, y las veces anteriores se quedan como estaban.
+// Si a esa hora ya tiene otra tarea, no guarda nada y la devuelve; si se ha guardado, devuelve null.
+export async function repetirTareaAlumno(alumnoId: string, tareaId: number, c: CuandoAlumno): Promise<Choque | null> {
+  const horario = comoHorario(c);
+  const choques = await buscarChoques([alumnoId], horario);
+  if (choques.length > 0) return choques[0];
+  await asignarTarea(tareaId, [alumnoId], horario, alumnoId);
+  return null;
+}
+
+// Nueva tarea: si en su banco ya tiene una igual (mismo nombre y mismo dibujo) se repite esa, para
+// no llenar el banco de tareas repetidas; si no, se crea y se pone en su agenda.
+// Igual que al repetir: si a esa hora ya tiene otra tarea, no guarda nada y la devuelve.
+export async function crearTareaAlumno(alumnoId: string, t: NuevaTareaAlumno): Promise<Choque | null> {
+  const nombre = normalizar(t.nombre);
+  const igual = (await cargarBancoAlumno(alumnoId)).find((g) => normalizar(g.nombre) === nombre && g.imagenUrl === t.imagenUrl);
+  if (igual) return repetirTareaAlumno(alumnoId, igual.id, t);
+
+  const horario = comoHorario(t);
+  const choques = await buscarChoques([alumnoId], horario);
+  if (choques.length > 0) return choques[0];
+
+  const tareaId = await crearTarea(
+    { nombre: t.nombre, descripcion: "", imagenUrl: t.imagenUrl, fotoUrl: null, categoriaId: null, explicacion: "texto", enBanco: true, pasos: [] },
+    alumnoId
+  );
+  try {
+    await asignarTarea(tareaId, [alumnoId], horario, alumnoId);
+  } catch (e) {
+    // Si no se ha podido poner en la agenda se borra la tarea, para no dejarla suelta en el banco
+    await supabase.from("tarea").delete().eq("id", tareaId);
+    throw e;
+  }
+  return null;
 }
 
 // =============================================================================== Momento del día

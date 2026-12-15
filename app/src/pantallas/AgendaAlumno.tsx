@@ -36,11 +36,14 @@ import { Perfil, supabase } from "../supabase";
 import { ESCALAS, Paleta, paleta } from "../temaAlumno";
 import Felicitacion from "../componentes/Felicitacion";
 import MarcaRetraso from "../componentes/MarcaRetraso";
+import Pictograma from "../componentes/Pictograma";
 import Reloj from "../componentes/Reloj";
 import AjustesAlumno from "./AjustesAlumno";
 import DetalleTarea from "./DetalleTarea";
+import NuevaTareaAlumno from "./NuevaTareaAlumno";
 
-type Vista = { tipo: "dia" } | { tipo: "detalle"; asignacionId: number } | { tipo: "ajustes" };
+// "nueva": ponerse una tarea nueva; "banco": repetir una de su banco (HU26). Las dos con NuevaTareaAlumno
+type Vista = { tipo: "dia" } | { tipo: "detalle"; asignacionId: number } | { tipo: "ajustes" } | { tipo: "nueva" } | { tipo: "banco" };
 
 const DIAS = ["Domingo", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"];
 const MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
@@ -56,6 +59,8 @@ export default function AgendaAlumno({ perfil, salir }: { perfil: Perfil; salir:
   const avisadas = useRef(new Set<string>()); // avisos ya dichos hoy, para no repetirlos
   // Felicitación al terminar una tarea: sale en "Mi día" con cohetes
   const [celebracion, setCelebracion] = useState<{ tarea: string; siguiente: string | null } | null>(null);
+  // "Ya está en tu agenda" al volver de crear una tarea: sale arriba de "Mi día" y se dice en voz alta
+  const [aviso, setAviso] = useState<string | null>(null);
 
   const p = paleta(ajustes.tema, ajustes.color_primario);
   const escala = ESCALAS[ajustes.tamano_texto];
@@ -133,9 +138,19 @@ export default function AgendaAlumno({ perfil, salir }: { perfil: Perfil; salir:
     }
   }, [ahora, tareas, ajustes.avisos_activos, ajustes.minutos_aviso]);
 
-  // Botón atrás de Android: del detalle o los ajustes vuelve a "Mi día"
+  // El aviso se dice cuando ya se ve "Mi día" (si se dijera antes, lo cortaría la pantalla que se cierra)
+  // y se quita solo al rato
   useEffect(() => {
-    if (vista.tipo === "dia") return;
+    if (!aviso) return;
+    Speech.speak(aviso, { language: "es-ES" });
+    const t = setTimeout(() => setAviso(null), 10_000);
+    return () => clearTimeout(t);
+  }, [aviso]);
+
+  // Botón atrás de Android: del detalle o los ajustes vuelve a "Mi día"
+  // (la pantalla de nueva tarea y la del banco llevan el suyo, porque vuelven paso a paso)
+  useEffect(() => {
+    if (vista.tipo === "dia" || vista.tipo === "nueva" || vista.tipo === "banco") return;
     const sub = BackHandler.addEventListener("hardwareBackPress", () => {
       setVista({ tipo: "dia" });
       return true;
@@ -170,7 +185,27 @@ export default function AgendaAlumno({ perfil, salir }: { perfil: Perfil; salir:
   const mom = momentos(lista, ahora);
 
   let pantalla;
-  if (vista.tipo === "ajustes") {
+  if (vista.tipo === "nueva" || vista.tipo === "banco") {
+    pantalla = (
+      <NuevaTareaAlumno
+        key={vista.tipo}
+        perfil={perfil}
+        ajustes={ajustes}
+        modo={vista.tipo}
+        nuevaTarea={() => setVista({ tipo: "nueva" })}
+        volver={() => setVista({ tipo: "dia" })}
+        guardada={(r) => {
+          setVista({ tipo: "dia" });
+          cargar();
+          setAviso(
+            r.dia === "hoy"
+              ? `Muy bien. «${r.nombre}» ya está en tu agenda, a las ${r.horaInicio}.`
+              : `Muy bien. «${r.nombre}» ya está en tu agenda de mañana, a las ${r.horaInicio}.`
+          );
+        }}
+      />
+    );
+  } else if (vista.tipo === "ajustes") {
     pantalla = (
       <AjustesAlumno
         perfil={perfil}
@@ -220,8 +255,23 @@ export default function AgendaAlumno({ perfil, salir }: { perfil: Perfil; salir:
           p={p}
           escala={escala}
           visibles={ajustes.num_tareas_visibles}
-          abrir={(id) => setVista({ tipo: "detalle", asignacionId: id })}
-          ajustes={() => setVista({ tipo: "ajustes" })}
+          abrir={(id) => {
+            setAviso(null);
+            setVista({ tipo: "detalle", asignacionId: id });
+          }}
+          ajustes={() => {
+            setAviso(null);
+            setVista({ tipo: "ajustes" });
+          }}
+          nuevaTarea={() => {
+            setAviso(null);
+            setVista({ tipo: "nueva" });
+          }}
+          banco={() => {
+            setAviso(null);
+            setVista({ tipo: "banco" });
+          }}
+          aviso={aviso}
         />
       )}
       {vista.tipo === "dia" && celebracion ? (
@@ -245,6 +295,9 @@ export function MiDia({
   visibles,
   abrir,
   ajustes,
+  nuevaTarea,
+  banco,
+  aviso,
 }: {
   perfil: Perfil;
   tareas: TareaAlumno[] | null;
@@ -257,6 +310,9 @@ export function MiDia({
   visibles: number;
   abrir: (asignacionId: number) => void;
   ajustes: () => void;
+  nuevaTarea?: () => void; // botón "Nueva tarea": el alumno se pone una tarea él mismo
+  banco?: () => void; // botón "Mi banco": repetir una tarea que ya se puso (HU26)
+  aviso?: string | null;
 }) {
   const { width } = useWindowDimensions();
   const compacta = width < 700;
@@ -329,9 +385,48 @@ export function MiDia({
         </Pressable>
       </View>
 
-      <Text style={[estilos.miDia, { color: p.texto, fontSize: s(26), paddingHorizontal: relleno }]} accessibilityRole="header">
-        Mi día
-      </Text>
+      <View style={[estilos.filaMiDia, { paddingHorizontal: relleno }]}>
+        <Text style={[estilos.miDia, { color: p.texto, fontSize: s(26) }]} accessibilityRole="header">
+          Mi día
+        </Text>
+        <View style={estilos.botonesMiDia}>
+          {banco ? (
+            <Pressable
+              onPress={banco}
+              accessibilityRole="button"
+              accessibilityLabel="Mi banco de tareas"
+              style={({ pressed }) => [estilos.botonNueva, { backgroundColor: p.tarjeta, borderWidth: 3, borderColor: p.primario }, pressed && { opacity: 0.8 }]}
+            >
+              <View style={estilos.fichaPictograma}>
+                <Pictograma nombre="banco" tamano={30} />
+              </View>
+              <Text style={{ color: p.primario, fontWeight: "900", fontSize: s(compacta ? 18 : 20) }}>Mi banco</Text>
+            </Pressable>
+          ) : null}
+          {nuevaTarea ? (
+            <Pressable
+              onPress={nuevaTarea}
+              accessibilityRole="button"
+              accessibilityLabel="Nueva tarea"
+              style={({ pressed }) => [estilos.botonNueva, { backgroundColor: p.primario }, pressed && { opacity: 0.8 }]}
+            >
+              <View style={estilos.fichaPictograma}>
+                <Pictograma nombre="anadir" tamano={30} />
+              </View>
+              <Text style={{ color: p.sobrePrimario, fontWeight: "900", fontSize: s(compacta ? 18 : 20) }}>Nueva tarea</Text>
+            </Pressable>
+          ) : null}
+        </View>
+      </View>
+      {aviso ? (
+        <View
+          style={[estilos.aviso, { marginHorizontal: relleno, backgroundColor: p.okFondo, borderColor: p.ok }]}
+          accessibilityRole="alert"
+          accessibilityLiveRegion="polite"
+        >
+          <Text style={{ color: p.okTexto, fontWeight: "800", fontSize: s(19) }}>✓ {aviso}</Text>
+        </View>
+      ) : null}
       <View style={{ flex: 1 }} onLayout={(e: { nativeEvent: { layout: { height: number } } }) => setAltoZona(e.nativeEvent.layout.height)}>
         {contenido}
       </View>
@@ -449,7 +544,13 @@ const estilos = StyleSheet.create({
   hola: { fontWeight: "800" },
   botonAjustes: { width: 60, height: 60, borderRadius: 18, alignItems: "center", justifyContent: "center" },
   engranaje: { fontSize: 30, lineHeight: 34 },
-  miDia: { fontWeight: "800", marginTop: 24, marginBottom: 16 },
+  filaMiDia: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 12, marginTop: 20, marginBottom: 14 },
+  miDia: { fontWeight: "800" },
+  botonesMiDia: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
+  botonNueva: { minHeight: 60, flexDirection: "row", alignItems: "center", gap: 10, paddingLeft: 8, paddingRight: 20, borderRadius: 18 },
+  // Ficha blanca para que el pictograma se vea igual sobre cualquier color de botón o tema (como en el detalle)
+  fichaPictograma: { width: 44, height: 44, borderRadius: 12, backgroundColor: "#FFFFFF", alignItems: "center", justifyContent: "center" },
+  aviso: { padding: 14, borderRadius: 18, borderWidth: 2, marginBottom: 12 },
   hora: { fontWeight: "800", textAlign: "center", fontVariant: ["tabular-nums"] },
   linea: { position: "absolute", height: 6, borderRadius: 3 },
   punto: { width: 26, height: 26, borderRadius: 13, borderWidth: 3, alignItems: "center", justifyContent: "center" },
