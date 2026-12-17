@@ -206,11 +206,7 @@ export default function AgendaAlumno({ perfil, salir }: { perfil: Perfil; salir:
         guardada={(r) => {
           setVista({ tipo: "dia" });
           cargar();
-          setAviso(
-            r.dia === "hoy"
-              ? `Muy bien. «${r.nombre}» ya está en tu agenda, a las ${r.horaInicio}.`
-              : `Muy bien. «${r.nombre}» ya está en tu agenda de mañana, a las ${r.horaInicio}.`
-          );
+          setAviso(`Muy bien. «${r.nombre}» ya está en tu agenda: ${r.cuando}, a las ${r.horaInicio}.`);
         }}
       />
     );
@@ -556,7 +552,8 @@ const estilos = StyleSheet.create({
   engranaje: { fontSize: 30, lineHeight: 34 },
   filaMiDia: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 12, marginTop: 20, marginBottom: 14 },
   miDia: { fontWeight: "800" },
-  botonesMiDia: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
+  // flexShrink: si no caben en una línea (móvil pequeño con letra muy grande) se ponen uno debajo del otro
+  botonesMiDia: { flexDirection: "row", flexWrap: "wrap", gap: 10, flexShrink: 1, maxWidth: "100%" },
   botonNueva: { minHeight: 60, flexDirection: "row", alignItems: "center", gap: 10, paddingLeft: 8, paddingRight: 20, borderRadius: 18 },
   // Ficha blanca para que el pictograma se vea igual sobre cualquier color de botón o tema (como en el detalle)
   fichaPictograma: { width: 44, height: 44, borderRadius: 12, backgroundColor: "#FFFFFF", alignItems: "center", justifyContent: "center" },

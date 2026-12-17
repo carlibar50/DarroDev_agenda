@@ -7,7 +7,6 @@ import {
   Horario,
   Repeticion,
   TareaDelDia,
-  asignarTarea,
   buscarChoques,
   crearTarea,
   tareasDelDia,
@@ -220,11 +219,12 @@ export async function apuntar(asignacionId: number, cambios: { estado?: Estado; 
 
 // =============================================================================== Tareas que se pone el alumno
 // El alumno se pone tareas en su propia agenda (migraciones 20261215120000_alumno_crea_tareas y
-// 20261215130000_banco_alumno). Cada vez es para un solo día. La base de datos les pone tipo
-// 'personal' (de casa) y las guarda en su banco para que pueda repetirlas (HU26).
+// 20261215130000_banco_alumno), uno o varios días de esta semana a la misma hora. Cada día es
+// una asignación aparte, así que si la quita de un día (HU15) los demás se quedan. La base de datos
+// les pone tipo 'personal' (de casa) y las guarda en su banco para que pueda repetirlas (HU26).
 
 export type CuandoAlumno = {
-  fecha: string; // "AAAA-MM-DD"
+  fechas: string[]; // "AAAA-MM-DD": los días que ha elegido (al menos uno)
   horaInicio: string; // "17:30"
   horaFin: string;
 };
@@ -236,13 +236,37 @@ export type NuevaTareaAlumno = CuandoAlumno & {
 
 export type TareaGuardada = { id: number; nombre: string; imagenUrl: string | null };
 
-const comoHorario = (c: CuandoAlumno): Horario => ({
+// Un solo día, sin repetirse: así se guarda cada día que elige
+const unDia = (c: CuandoAlumno, fecha: string): Horario => ({
   horaInicio: c.horaInicio,
   horaFin: c.horaFin,
-  fechaInicio: c.fecha,
+  fechaInicio: fecha,
   fechaFin: null,
   diasSemana: null,
 });
+
+// Lo que ya tiene a esa hora alguno de los días elegidos, por orden de día
+async function choquesAlumno(alumnoId: string, c: CuandoAlumno): Promise<Choque[]> {
+  const porDia = await Promise.all(c.fechas.map((fecha) => buscarChoques([alumnoId], unDia(c, fecha))));
+  return porDia.flat().sort((a, b) => a.fecha.localeCompare(b.fecha) || a.horaInicio.localeCompare(b.horaInicio));
+}
+
+// Una asignación por día, todas en la misma inserción: o se guardan todas o ninguna
+async function ponerEnSuAgenda(alumnoId: string, tareaId: number, c: CuandoAlumno) {
+  const { error } = await supabase.from("asignacion").insert(
+    c.fechas.map((fecha) => ({
+      tarea_id: tareaId,
+      alumno_id: alumnoId,
+      asignador_id: alumnoId,
+      hora_inicio: c.horaInicio,
+      hora_fin: c.horaFin,
+      fecha_inicio: fecha,
+      fecha_fin: null,
+      dias_semana: null,
+    }))
+  );
+  if (error) throw error;
+}
 
 // Su banco (HU26): las tareas que se ha puesto él y que no se han eliminado, por orden alfabético
 export async function cargarBancoAlumno(alumnoId: string): Promise<TareaGuardada[]> {
@@ -261,41 +285,42 @@ export async function cargarBancoAlumno(alumnoId: string): Promise<TareaGuardada
   }));
 }
 
-// Repetir una tarea del banco (HU26): se pone otra vez en su agenda con una asignación nueva.
+// Repetir una tarea del banco (HU26): se pone otra vez en su agenda, con una asignación nueva por día.
 // La tarea no se cambia ni se borra, y las veces anteriores se quedan como estaban.
-// Si a esa hora ya tiene otra tarea, no guarda nada y la devuelve; si se ha guardado, devuelve null.
-export async function repetirTareaAlumno(alumnoId: string, tareaId: number, c: CuandoAlumno): Promise<Choque | null> {
-  const horario = comoHorario(c);
-  const choques = await buscarChoques([alumnoId], horario);
-  if (choques.length > 0) return choques[0];
-  await asignarTarea(tareaId, [alumnoId], horario, alumnoId);
-  return null;
+// Si alguno de esos días ya tiene otra tarea a esa hora, no guarda nada y devuelve lo que choca;
+// si se ha guardado, devuelve una lista vacía.
+export async function repetirTareaAlumno(alumnoId: string, tareaId: number, c: CuandoAlumno): Promise<Choque[]> {
+  if (c.fechas.length === 0) throw new Error("Falta elegir el día");
+  const choques = await choquesAlumno(alumnoId, c);
+  if (choques.length > 0) return choques;
+  await ponerEnSuAgenda(alumnoId, tareaId, c);
+  return [];
 }
 
 // Nueva tarea: si en su banco ya tiene una igual (mismo nombre y mismo dibujo) se repite esa, para
 // no llenar el banco de tareas repetidas; si no, se crea y se pone en su agenda.
-// Igual que al repetir: si a esa hora ya tiene otra tarea, no guarda nada y la devuelve.
-export async function crearTareaAlumno(alumnoId: string, t: NuevaTareaAlumno): Promise<Choque | null> {
+// Igual que al repetir: si choca con algo, no guarda nada y devuelve lo que choca.
+export async function crearTareaAlumno(alumnoId: string, t: NuevaTareaAlumno): Promise<Choque[]> {
+  if (t.fechas.length === 0) throw new Error("Falta elegir el día");
   const nombre = normalizar(t.nombre);
   const igual = (await cargarBancoAlumno(alumnoId)).find((g) => normalizar(g.nombre) === nombre && g.imagenUrl === t.imagenUrl);
   if (igual) return repetirTareaAlumno(alumnoId, igual.id, t);
 
-  const horario = comoHorario(t);
-  const choques = await buscarChoques([alumnoId], horario);
-  if (choques.length > 0) return choques[0];
+  const choques = await choquesAlumno(alumnoId, t);
+  if (choques.length > 0) return choques;
 
   const tareaId = await crearTarea(
     { nombre: t.nombre, descripcion: "", imagenUrl: t.imagenUrl, fotoUrl: null, categoriaId: null, explicacion: "texto", enBanco: true, pasos: [] },
     alumnoId
   );
   try {
-    await asignarTarea(tareaId, [alumnoId], horario, alumnoId);
+    await ponerEnSuAgenda(alumnoId, tareaId, t);
   } catch (e) {
     // Si no se ha podido poner en la agenda se borra la tarea, para no dejarla suelta en el banco
     await supabase.from("tarea").delete().eq("id", tareaId);
     throw e;
   }
-  return null;
+  return [];
 }
 
 // =============================================================================== Planes B y eliminación (HU22 y HU15)
