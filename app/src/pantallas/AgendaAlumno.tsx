@@ -31,6 +31,7 @@ import {
   cargarDia,
   horaActual,
   momentos,
+  quitarTareaAgendaAlumno,
 } from "../agenda";
 import { Perfil, supabase } from "../supabase";
 import { ESCALAS, Paleta, paleta } from "../temaAlumno";
@@ -175,6 +176,14 @@ export default function AgendaAlumno({ perfil, salir }: { perfil: Perfil; salir:
     }
   }
 
+  // HU15: Quitar de la agenda de hoy una tarea creada por el propio estudiante
+  async function eliminarTarea(tarea: TareaAlumno) {
+    await quitarTareaAgendaAlumno(tarea.asignacionId);
+    setTareas((ts) => (ts ?? []).filter((t) => t.asignacionId !== tarea.asignacionId));
+    setVista({ tipo: "dia" });
+    setAviso(`Se ha quitado «${tarea.nombre}» de tu agenda.`);
+  }
+
   async function cerrarSesion() {
     Speech.stop();
     await supabase.auth.signOut();
@@ -233,6 +242,7 @@ export default function AgendaAlumno({ perfil, salir }: { perfil: Perfil; salir:
           ajustes={ajustes}
           volver={() => setVista({ tipo: "dia" })}
           cambiar={(c) => cambiarTarea(lista[i].asignacionId, c)}
+          eliminar={lista[i].esPropia && lista[i].estado !== "hecha" ? () => eliminarTarea(lista[i]) : undefined}
           alTerminar={() => {
             setCelebracion({ tarea: lista[i].nombre, siguiente: siguiente?.nombre ?? null });
             setVista({ tipo: "dia" });
@@ -521,7 +531,7 @@ function Columna({
           <View style={[estilos.etiquetaAhora, { backgroundColor: p.primario }]}>
             <Text style={{ color: p.sobrePrimario, fontWeight: "900", fontSize: s(18), letterSpacing: 1.5 }}>AHORA</Text>
           </View>
-          ) : null}
+        ) : null}
         {ahora ? (
           <Text style={{ color: p.primario, fontWeight: "800", fontSize: s(20) }}>Quedan {quedan} min</Text>
         ) : retrasada ? (

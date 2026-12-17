@@ -127,6 +127,8 @@ export type PasoAlumno = { texto: string; imagen_url: string | null };
 
 export type TareaAlumno = {
   asignacionId: number;
+  tareaId: number;
+  esPropia: boolean;
   nombre: string;
   descripcion: string | null;
   imagen: string | null; // la que toca según sus ajustes (pictograma o foto real)
@@ -141,9 +143,11 @@ export type TareaAlumno = {
 
 type Fila = Repeticion & {
   id: number;
+  tarea_id: number;
   hora_inicio: string;
   hora_fin: string;
   tarea: {
+    creador_id: string | null;
     nombre: string;
     descripcion: string | null;
     imagen_url: string | null;
@@ -155,14 +159,13 @@ type Fila = Repeticion & {
   realizacion: { estado: string; etapa_actual: number }[];
 };
 
-// Las tareas del alumno para un día, ordenadas por hora, con lo que ya ha hecho ese día
 export async function cargarDia(alumnoId: string, fecha: Date, imagenes: Ajustes["imagenes"]): Promise<TareaAlumno[]> {
   const dia = fechaISO(fecha);
   const { data, error } = await supabase
     .from("asignacion")
     .select(
-      "id, hora_inicio, hora_fin, dias_semana, fecha_inicio, fecha_fin, " +
-        "tarea!inner(nombre, descripcion, imagen_url, foto_url, explicacion, categoria(nombre), etapa(orden, texto, imagen_url)), " +
+      "id, tarea_id, hora_inicio, hora_fin, dias_semana, fecha_inicio, fecha_fin, " +
+        "tarea!inner(creador_id, nombre, descripcion, imagen_url, foto_url, explicacion, categoria(nombre), etapa(orden, texto, imagen_url)), " +
         "realizacion(estado, etapa_actual)"
     )
     .eq("alumno_id", alumnoId)
@@ -185,6 +188,8 @@ export async function cargarDia(alumnoId: string, fecha: Date, imagenes: Ajustes
             : "pendiente";
       return {
         asignacionId: a.id,
+        tareaId: a.tarea_id,
+        esPropia: a.tarea.creador_id === alumnoId,
         nombre: a.tarea.nombre,
         descripcion: a.tarea.descripcion,
         imagen: (imagenes === "fotos" && a.tarea.foto_url) || a.tarea.imagen_url || a.tarea.foto_url,
@@ -198,6 +203,8 @@ export async function cargarDia(alumnoId: string, fecha: Date, imagenes: Ajustes
       };
     });
 }
+
+
 
 // Apunta lo que hace el alumno hoy con una tarea (una fila de realizacion por tarea y día)
 export async function apuntar(asignacionId: number, cambios: { estado?: Estado; pasoActual?: number }) {
@@ -289,6 +296,93 @@ export async function crearTareaAlumno(alumnoId: string, t: NuevaTareaAlumno): P
     throw e;
   }
   return null;
+}
+
+// =============================================================================== Planes B y eliminación (HU22 y HU15)
+
+export type PlanBAlumno = {
+  id: number;
+  orden: number;
+  nombre: string;
+  descripcion: string | null;
+  imagen_url: string | null;
+  foto_url: string | null;
+  audio_url: string | null;
+  explicacion: Explicacion;
+  etapas: { orden: number; texto: string; imagen_url: string | null }[];
+};
+
+// HU22: Obtiene los planes B asociados a una tarea (configurados por tutor en HU37 o familiar en HU8).
+export async function cargarPlanesB(tareaId: number): Promise<PlanBAlumno[]> {
+  const { data, error } = await supabase
+    .from("tarea_alternativa")
+    .select(`
+      orden,
+      alternativa:tarea!tarea_alternativa_alternativa_id_fkey (
+        id,
+        nombre,
+        descripcion,
+        imagen_url,
+        foto_url,
+        audio_url,
+        explicacion,
+        etapa ( orden, texto, imagen_url )
+      )
+    `)
+    .eq("tarea_id", tareaId)
+    .order("orden", { ascending: true });
+
+  if (error) throw error;
+
+  return (data ?? [])
+    .map((fila: any) => {
+      const t = fila.alternativa;
+      if (!t) return null;
+      return {
+        id: t.id,
+        orden: fila.orden,
+        nombre: t.nombre,
+        descripcion: t.descripcion,
+        imagen_url: t.imagen_url,
+        foto_url: t.foto_url,
+        audio_url: t.audio_url,
+        explicacion: t.explicacion,
+        etapas: (t.etapa ?? []).sort((a: any, b: any) => a.orden - b.orden),
+      };
+    })
+    .filter((item): item is PlanBAlumno => item !== null);
+}
+
+// HU15: Quita de la agenda del alumno una asignación creada por él mismo.
+// Primero elimina su realización de ese día si no está completada.
+export async function quitarTareaAgendaAlumno(asignacionId: number, fecha?: string): Promise<void> {
+  const dia = fecha ?? fechaISO(new Date());
+
+  const { error: errReal } = await supabase
+    .from("realizacion")
+    .delete()
+    .eq("asignacion_id", asignacionId)
+    .eq("fecha", dia);
+
+  if (errReal) throw errReal;
+
+  const { error: errAsig } = await supabase
+    .from("asignacion")
+    .delete()
+    .eq("id", asignacionId);
+
+  if (errAsig) throw errAsig;
+}
+
+// HU15 + HU26: Elimina una tarea del banco personal del estudiante (soft-delete).
+// Al marcar eliminada_en, desaparece de "Mi banco" sin romper historial pasado.
+export async function eliminarTareaDeMiBanco(tareaId: number): Promise<void> {
+  const { error } = await supabase
+    .from("tarea")
+    .update({ eliminada_en: new Date().toISOString() })
+    .eq("id", tareaId);
+
+  if (error) throw error;
 }
 
 // =============================================================================== Momento del día

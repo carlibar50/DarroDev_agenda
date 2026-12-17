@@ -2,7 +2,7 @@
 // Sirve para dos cosas:
 //  - "Nueva tarea" (modo "nueva"):
 //      1. ¿Qué vas a hacer? Elige un dibujo (y el nombre se pone solo) o escribe otra cosa y busca su dibujo.
-//  - "Mi banco" (modo "banco", HU26): repetir una tarea que ya se puso otra vez.
+//  - "Mi banco" (modo "banco", HU26): repetir una tarea que ya se puso otra vez, o borrarla (HU15).
 //      1. ¿Qué tarea quieres repetir? Elige una de su banco. La tarea no se cambia: solo se pone otra vez.
 //  Y en los dos:
 //      2. ¿Cuándo? Hoy o mañana, la hora con botones de + y −, y cuánto dura.
@@ -15,6 +15,7 @@ import {
   ActivityIndicator,
   BackHandler,
   Image,
+  Modal,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -23,7 +24,16 @@ import {
   View,
   useWindowDimensions,
 } from "react-native";
-import { Ajustes, TareaGuardada, aMinutos, cargarBancoAlumno, crearTareaAlumno, horaActual, repetirTareaAlumno } from "../agenda";
+import {
+  Ajustes,
+  TareaGuardada,
+  aMinutos,
+  cargarBancoAlumno,
+  crearTareaAlumno,
+  eliminarTareaDeMiBanco,
+  horaActual,
+  repetirTareaAlumno,
+} from "../agenda";
 import { sinContornoWeb } from "../componentes/Campo";
 import Pictograma from "../componentes/Pictograma";
 import { fechaISO, sumarDias } from "../fechas";
@@ -105,10 +115,12 @@ export default function NuevaTareaAlumno({
   const [campoEnfocado, setCampoEnfocado] = useState(false);
   const [dibujos, setDibujos] = useState<ImagenContrasena[] | null>(null);
   const [buscando, setBuscando] = useState(false);
-  // Mi banco: sus tareas guardadas y la que ha elegido para repetir
+  // Mi banco: sus tareas guardadas, la elegida para repetir y la que se va a borrar (HU15)
   const [banco, setBanco] = useState<TareaGuardada[] | null>(null);
   const [errorBanco, setErrorBanco] = useState(false);
   const [tareaId, setTareaId] = useState<number | null>(null);
+  const [tareaABorrar, setTareaABorrar] = useState<TareaGuardada | null>(null);
+  const [borrando, setBorrando] = useState(false);
   // Hoy, si todavía da tiempo; si ya es muy tarde, mañana por la tarde
   const [dia, setDia] = useState<Dia>(() => (cabeHoy() ? "hoy" : "manana"));
   const [inicio, setInicio] = useState(() => (cabeHoy() ? siguienteCuarto() : 17 * 60));
@@ -201,6 +213,28 @@ export default function NuevaTareaAlumno({
     setImagen(t.imagenUrl);
     setFallo(null);
     hablar(t.nombre);
+  }
+
+  // HU15: Confirmar eliminación de una tarea guardada en "Mi banco"
+  async function confirmarBorrarDelBanco() {
+    if (!tareaABorrar || borrando) return;
+    setBorrando(true);
+    try {
+      await eliminarTareaDeMiBanco(tareaABorrar.id);
+      setBanco((prev) => (prev ?? []).filter((item) => item.id !== tareaABorrar.id));
+      if (tareaId === tareaABorrar.id) {
+        setTareaId(null);
+        setNombre("");
+        setImagen(null);
+      }
+      hablar(`Se ha borrado ${tareaABorrar.nombre} de tu banco.`);
+      setTareaABorrar(null);
+    } catch {
+      setTareaABorrar(null);
+      avisar("No se ha podido borrar la tarea del banco.");
+    } finally {
+      setBorrando(false);
+    }
   }
 
   async function buscarDibujo() {
@@ -317,14 +351,33 @@ export default function NuevaTareaAlumno({
       contenido = (
         <View style={estilos.rejilla} accessibilityRole="radiogroup" accessibilityLabel="Mis tareas guardadas">
           {banco.map((t) => (
-            <Ficha key={t.id} etiqueta={t.nombre} elegida={tareaId === t.id} p={p} ancho={anchoFicha} onPress={() => elegirDelBanco(t)}>
-              {t.imagenUrl ? (
-                <Image source={{ uri: t.imagenUrl }} style={{ width: s(72), height: s(72) }} resizeMode="contain" />
-              ) : (
-                <View style={{ width: s(72), height: s(72), borderRadius: s(36), backgroundColor: p.circulo }} />
-              )}
-              <Text style={[estilos.textoFicha, { color: p.texto, fontSize: s(18) }]}>{t.nombre}</Text>
-            </Ficha>
+            <View key={t.id} style={{ flexBasis: anchoFicha, maxWidth: anchoFicha * 1.6, flexGrow: 1 }}>
+              <Ficha etiqueta={t.nombre} elegida={tareaId === t.id} p={p} ancho={anchoFicha} onPress={() => elegirDelBanco(t)}>
+                {t.imagenUrl ? (
+                  <Image source={{ uri: t.imagenUrl }} style={{ width: s(72), height: s(72) }} resizeMode="contain" />
+                ) : (
+                  <View style={{ width: s(72), height: s(72), borderRadius: s(36), backgroundColor: p.circulo }} />
+                )}
+                <Text style={[estilos.textoFicha, { color: p.texto, fontSize: s(18) }]}>{t.nombre}</Text>
+              </Ficha>
+
+              {/* HU15: Botón para borrar una tarea de "Mi banco" */}
+              <Pressable
+                onPress={() => {
+                  hablar(`¿Quieres borrar ${t.nombre} de tu banco?`);
+                  setTareaABorrar(t);
+                }}
+                accessibilityRole="button"
+                accessibilityLabel={`Borrar ${t.nombre} de mi banco`}
+                style={({ pressed }) => [
+                  estilos.botonBorrarFicha,
+                  { backgroundColor: p.avisoFondo ?? "#FEF2F2", borderColor: p.aviso },
+                  pressed && { opacity: 0.75 },
+                ]}
+              >
+                <Text style={{ color: p.aviso, fontWeight: "900", fontSize: 16 }}>✕</Text>
+              </Pressable>
+            </View>
           ))}
         </View>
       );
@@ -583,6 +636,38 @@ export default function NuevaTareaAlumno({
           )}
         </View>
       )}
+
+      {/* Modal accesible para confirmar borrado del banco (HU15) */}
+      <Modal visible={tareaABorrar !== null} transparent animationType="fade" onRequestClose={() => setTareaABorrar(null)}>
+        <View style={estilos.fondoModal}>
+          <View style={[estilos.cajaModal, { backgroundColor: p.tarjeta, borderColor: p.borde }]}>
+            <Text style={{ color: p.texto, fontWeight: "900", fontSize: s(24), textAlign: "center" }}>
+              ¿Borrar «{tareaABorrar?.nombre}» de tu banco?
+            </Text>
+            <Text style={{ color: p.textoSuave, fontSize: s(18), textAlign: "center" }}>
+              Ya no saldrá en esta lista para repetirla.
+            </Text>
+            <View style={{ flexDirection: "row", gap: 12, width: "100%", marginTop: 8 }}>
+              <Pressable
+                onPress={() => setTareaABorrar(null)}
+                disabled={borrando}
+                style={[estilos.botonModal, { backgroundColor: p.circulo, borderColor: p.borde, borderWidth: 2 }]}
+              >
+                <Text style={{ color: p.texto, fontWeight: "800", fontSize: s(19) }}>No, volver</Text>
+              </Pressable>
+              <Pressable
+                onPress={confirmarBorrarDelBanco}
+                disabled={borrando}
+                style={[estilos.botonModal, { backgroundColor: p.aviso }]}
+              >
+                <Text style={{ color: "#FFFFFF", fontWeight: "900", fontSize: s(19) }}>
+                  {borrando ? "Borrando..." : "Sí, borrar"}
+                </Text>
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }
@@ -707,6 +792,17 @@ const estilos = StyleSheet.create({
   ficha: { flexGrow: 1, minHeight: 92, alignItems: "center", justifyContent: "center", gap: 8, padding: 12, borderRadius: 18, borderWidth: 2 },
   textoFicha: { fontWeight: "800", textAlign: "center" },
   marca: { position: "absolute", top: -10, right: -10, width: 30, height: 30, borderRadius: 15, borderWidth: 2, alignItems: "center", justifyContent: "center" },
+  botonBorrarFicha: {
+    position: "absolute",
+    top: -8,
+    left: -8,
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    borderWidth: 2,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   circuloOtra: { alignItems: "center", justifyContent: "center" },
   bloque: { gap: 14, padding: 18, borderRadius: 22, borderWidth: 2 },
   campo: { minHeight: 64, paddingHorizontal: 18, borderRadius: 16, borderWidth: 3, fontWeight: "700" },
@@ -718,4 +814,7 @@ const estilos = StyleSheet.create({
   circuloPrevia: { alignItems: "center", justifyContent: "center", overflow: "hidden" },
   pie: { gap: 10, paddingTop: 12, paddingBottom: 24, borderTopWidth: 2 },
   botonGrande: { minHeight: 76, borderRadius: 22, alignItems: "center", justifyContent: "center", paddingHorizontal: 20 },
+  fondoModal: { flex: 1, backgroundColor: "rgba(0,0,0,0.55)", justifyContent: "center", alignItems: "center", padding: 20 },
+  cajaModal: { width: "100%", maxWidth: 440, borderRadius: 24, borderWidth: 2, padding: 24, gap: 14, alignItems: "center" },
+  botonModal: { flex: 1, minHeight: 60, borderRadius: 16, alignItems: "center", justifyContent: "center", paddingHorizontal: 12 },
 });
